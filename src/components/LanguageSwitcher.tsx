@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 
 interface LanguageSwitcherProps {
   onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  selectClassName?: string;
 }
 
-export default function LanguageSwitcher({ onChange }: LanguageSwitcherProps) {
+export default function LanguageSwitcher({ onChange, selectClassName }: LanguageSwitcherProps) {
   const { i18n, t } = useTranslation();
   const selectedLanguage = normalizeLanguage(i18n.resolvedLanguage ?? i18n.language);
 
@@ -16,7 +17,7 @@ export default function LanguageSwitcher({ onChange }: LanguageSwitcherProps) {
       <Languages color="gray" />
       <select
         id="languageInput"
-        className="w-full rounded-lg bg-secondary-300 p-2 capitalize text-foreground sm:w-fit"
+        className={selectClassName ?? "w-full rounded-lg bg-secondary-300 p-2 capitalize text-foreground sm:w-fit"}
         value={selectedLanguage}
         onChange={
           onChange

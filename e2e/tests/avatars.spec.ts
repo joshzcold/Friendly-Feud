@@ -52,6 +52,7 @@ test("players can pick an avatar that shows in the game and the host can turn av
   await expect(spectator.page.getByRole("img", { name: "🚀" })).toBeVisible();
   await expect(teamAvatar).not.toBeVisible();
 
+  await new AdminPage(host.page).openSettings();
   await host.page.getByLabel("Player Avatars").uncheck();
   await expect(spectator.page.getByRole("img", { name: "🚀" })).not.toBeVisible();
   await expect(picker.editButton).not.toBeVisible();
@@ -117,6 +118,7 @@ test("the host can turn avatars back on", async ({ browser }) => {
   await new AvatarPicker(player).choose(3, "🐙");
   await play(player, 1);
 
+  await new AdminPage(host.page).openSettings();
   const avatarsSetting = host.page.getByLabel("Player Avatars");
   await avatarsSetting.uncheck();
   await expect(spectator.page.getByRole("img", { name: "🐙" })).not.toBeVisible();

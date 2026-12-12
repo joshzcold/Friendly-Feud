@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { ERROR_CODES } from "@/i18n/errorCodes";
 import { Game, WSAction, WSEvent } from "@/types/game";
+import { Pause, Play } from "lucide-react";
 import { Dispatch, SetStateAction, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -29,41 +30,46 @@ function isMp3File(file: File, rawData: ArrayBuffer) {
 export default function TitleMusic({ send, room, game, setGame, isPlaying, setIsPlaying }: TitleMusicProps) {
   const { t } = useTranslation();
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const baseButton = "inline-flex grow items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2 font-semibold";
   const playButtonClass = isPlaying
-    ? "rounded border-2 border-success-900 bg-success-500 px-4 py-2 font-bold text-white"
-    : "rounded border-2 bg-secondary-300 px-4 py-2 text-foreground";
-  const pauseButtonClass = isPlaying
-    ? "rounded border-2 bg-secondary-300 px-4 py-2 text-foreground"
-    : "rounded border-2 border-failure-900 bg-failure-300 px-4 py-2 font-bold text-foreground";
+    ? `${baseButton} border-success-900 bg-success-700 text-white`
+    : `${baseButton} border-secondary-700 bg-secondary-300 text-foreground hover:bg-secondary-500`;
+  const pauseButtonClass = `${baseButton} border-secondary-700 bg-secondary-300 text-foreground hover:bg-secondary-500`;
 
   return (
-    <div className="flex flex-row items-center space-x-5 p-5">
-      <h3 className="text-2xl text-foreground">{t("Title Music")}</h3>
-      <button
-        id="playTitleMusicButton"
-        aria-pressed={isPlaying}
-        className={playButtonClass}
-        onClick={() => {
-          setIsPlaying(true);
-          send({ action: WSAction.PLAY_TITLE_MUSIC });
-        }}
-      >
-        {t("Play")}
-      </button>
-      <button
-        id="pauseTitleMusicButton"
-        aria-pressed={!isPlaying}
-        className={pauseButtonClass}
-        onClick={() => {
-          setIsPlaying(false);
-          send({ action: WSAction.PAUSE_TITLE_MUSIC });
-        }}
-      >
-        {t("Pause")}
-      </button>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-row gap-2">
+        <button
+          id="playTitleMusicButton"
+          type="button"
+          aria-pressed={isPlaying}
+          className={playButtonClass}
+          onClick={() => {
+            setIsPlaying(true);
+            send({ action: WSAction.PLAY_TITLE_MUSIC });
+          }}
+        >
+          <Play size={16} />
+          {t("Play")}
+        </button>
+        <button
+          id="pauseTitleMusicButton"
+          type="button"
+          aria-pressed={!isPlaying}
+          className={pauseButtonClass}
+          onClick={() => {
+            setIsPlaying(false);
+            send({ action: WSAction.PAUSE_TITLE_MUSIC });
+          }}
+        >
+          <Pause size={16} />
+          {t("Pause")}
+        </button>
+      </div>
       <button
         id="uploadTitleMusicButton"
-        className="rounded border-2 bg-secondary-300 px-4 py-2 text-foreground"
+        type="button"
+        className="rounded-lg px-2 py-1 text-sm text-foreground underline opacity-70 hover:opacity-100"
         onClick={() => uploadInputRef.current?.click()}
       >
         {t("Upload Music")}

@@ -22,7 +22,7 @@ export default function Team({ team, players, showAvatars }: TeamProps) {
                 className="m-2 flex w-20 flex-col items-center gap-1 rounded-lg bg-primary-200 p-2 xl:w-28"
               >
                 {showAvatars && <PlayerAvatar avatar={player.avatar} size={48} />}
-                <p className="w-full truncate font-bold text-foreground">{player.name}</p>
+                <p className="w-full truncate font-bold text-black">{player.name}</p>
               </div>
             ))}
           </div>

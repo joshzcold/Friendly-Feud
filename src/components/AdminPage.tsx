@@ -1,8 +1,12 @@
-import AdminSettings from "@/components/Admin/AdminSettings";
+import AdminHeader from "@/components/Admin/AdminHeader";
 import CSVLoader from "@/components/Admin/CSVLoader";
-import GameDisplay from "@/components/Admin/GameDisplay";
-import RoomSettings from "@/components/Admin/RoomSettings";
-import TitlesAndLogoSettings from "@/components/Admin/TitlesAndLogoSettings";
+import ScreenNav from "@/components/Admin/ScreenNav";
+import SetupPanel from "@/components/Admin/SetupPanel";
+import Sidebar from "@/components/Admin/Sidebar";
+import FinalRoundStage from "@/components/Admin/Stage/FinalRoundStage";
+import NoGameStage from "@/components/Admin/Stage/NoGameStage";
+import RoundStage from "@/components/Admin/Stage/RoundStage";
+import TitleStage from "@/components/Admin/Stage/TitleStage";
 import { ERROR_CODES } from "@/i18n/errorCodes";
 import { normalizeLanguage } from "@/i18n/languages";
 import { Game, WSAction, WSEvent } from "@/types/game";
@@ -26,11 +30,9 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
 
   const { hostPassword } = useContext(GameContext);
 
-  const [pointsGiven, setPointsGiven] = useState({
-    state: false,
-    color: "bg-success-500",
-    textColor: "text-foreground",
-  });
+  const [pointsGiven, setPointsGiven] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [timerValue, setTimerValue] = useState(0);
   const [gameSelector, setGameSelector] = useState<string[]>([]);
   const [imageUploaded, setImageUploaded] = useState<File | null>(null);
   const [timerStarted, setTimerStarted] = useState(false);
@@ -42,7 +44,17 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
 
   function send(data: WSEvent) {
     console.debug("Sending", data);
+    if (data.action === "set_timer" && typeof data.data === "number") {
+      setTimerValue(data.data);
+    }
     ws.current.send(JSON.stringify({ ...data, room, id: playerId, hostPassword: hostPassword }));
+  }
+
+  function updateGame(mutate: (game: Game) => void) {
+    const nextGame = structuredClone(game);
+    mutate(nextGame);
+    setGame(nextGame);
+    send({ action: "data", data: nextGame });
   }
 
   const handleMessage = (evt: MessageEvent) => {
@@ -70,6 +82,7 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
     } else if (json.action === "timer_complete") {
       setTimerStarted(false);
       setTimerCompleted(true);
+      setTimerValue(0);
     } else {
       console.debug("did not expect admin: ", json);
     }
@@ -99,6 +112,20 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
     };
   }, [i18n.language]);
 
+  // Mirror the countdown that runs on the game window so the host can see it.
+  useEffect(() => {
+    if (!timerStarted) return;
+    const interval = setInterval(() => {
+      setTimerValue((value) => Math.max(0, value - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timerStarted]);
+
+  useEffect(() => {
+    if (!game.is_final_round || timerStarted || !game.final_round_timers) return;
+    setTimerValue(game.final_round_timers[game.is_final_second ? 1 : 0]);
+  }, [game.is_final_round, game.is_final_second]);
+
   if (game.teams == null) {
     return (
       <div>
@@ -107,50 +134,81 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
     );
   }
 
-  return (
-    <div
-      className="lg:min-w-0"
-      style={{
-        minWidth: "100vh",
-      }}
-    >
-      <RoomSettings
-        room={room}
-        game={game}
+  const controls = { game, setGame, send, updateGame };
+
+  let stage;
+  if (game.rounds == null) {
+    stage = (
+      <NoGameStage
         gameSelector={gameSelector}
         send={send}
-        setGame={setGame}
         setCsvFileUpload={setCsvFileUpload}
         setCsvFileUploadText={setCsvFileUploadText}
-        quitGame={quitGame}
       />
-      <hr className="my-12" />
-      <TitlesAndLogoSettings
-        game={game}
-        send={send}
-        room={room}
-        setGame={setGame}
-        setImageUploaded={setImageUploaded}
-        imageUploaded={imageUploaded}
-      />
-      <hr className="my-12" />
-      {/* ADMIN CONTROLS */}
-      <AdminSettings game={game} setGame={setGame} send={send} hostPassword={hostPassword} />
-      <GameDisplay
-        ws={ws}
-        setGame={setGame}
-        game={game}
-        room={room}
-        send={send}
-        setPointsGiven={setPointsGiven}
-        pointsGiven={pointsGiven}
+    );
+  } else if (game.title) {
+    stage = <TitleStage game={game} room={room} hostPassword={hostPassword} />;
+  } else if (game.is_final_round) {
+    stage = (
+      <FinalRoundStage
+        {...controls}
         timerStarted={timerStarted}
         timerCompleted={timerCompleted}
+        timerValue={timerValue}
         setTimerStarted={setTimerStarted}
         setTimerCompleted={setTimerCompleted}
-        titleMusicPlaying={titleMusicPlaying}
-        setTitleMusicPlaying={setTitleMusicPlaying}
       />
+    );
+  } else {
+    stage = <RoundStage {...controls} pointsGiven={pointsGiven} setPointsGiven={setPointsGiven} />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4 p-3 md:p-4">
+      <AdminHeader
+        room={room}
+        setupOpen={setupOpen}
+        onToggleSetup={() => setSetupOpen((open) => !open)}
+        quitGame={quitGame}
+      />
+
+      {setupOpen && (
+        <SetupPanel
+          game={game}
+          setGame={setGame}
+          send={send}
+          room={room}
+          hostPassword={hostPassword}
+          gameSelector={gameSelector}
+          setCsvFileUpload={setCsvFileUpload}
+          setCsvFileUploadText={setCsvFileUploadText}
+          imageUploaded={imageUploaded}
+          setImageUploaded={setImageUploaded}
+          onClose={() => setSetupOpen(false)}
+        />
+      )}
+
+      {game.rounds != null && <ScreenNav {...controls} resetPointsGiven={() => setPointsGiven(false)} />}
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <section
+          id="adminStage"
+          aria-label="Game controls"
+          className="min-w-0 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 shadow-sm"
+        >
+          {stage}
+        </section>
+        <Sidebar
+          game={game}
+          setGame={setGame}
+          send={send}
+          ws={ws}
+          room={room}
+          titleMusicPlaying={titleMusicPlaying}
+          setTitleMusicPlaying={setTitleMusicPlaying}
+        />
+      </div>
+
       {/* Modal over whole admin page */}
       {csvFileUpload && (
         <CSVLoader

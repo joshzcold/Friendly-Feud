@@ -36,21 +36,19 @@ export default function SettingsCheckbox({
   };
 
   return (
-    <div className={`flex flex-row items-center space-x-5 ${disabled ? "opacity-50" : ""}`}>
-      <div className="flex flex-row items-center space-x-2">
-        <ToolTipIcon message={t(tooltip)} />
-        <label htmlFor={id} className="text-xl normal-case text-foreground">
-          {t(label)}
-        </label>
-      </div>
+    <div className={`flex flex-row items-center gap-3 ${disabled ? "opacity-50" : ""}`}>
       <input
         id={id}
-        className="size-4 rounded placeholder:text-secondary-900"
+        className="size-5 shrink-0 cursor-pointer rounded accent-primary-700"
         checked={game.settings[settingKey] as boolean}
         disabled={disabled}
         onChange={handleChange}
         type="checkbox"
       />
+      <label htmlFor={id} className="cursor-pointer text-foreground">
+        {t(label)}
+      </label>
+      <ToolTipIcon message={t(tooltip)} />
     </div>
   );
 }

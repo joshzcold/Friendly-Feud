@@ -1,3 +1,4 @@
+import { THEMES } from "@/lib/themes";
 import { Game, GameTheme, WSEvent } from "@/src/types/game";
 import { Palette } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -13,39 +14,6 @@ interface ThemeSwitcherProps {
 export default function ThemeSwitcher({ game, setGame, send }: ThemeSwitcherProps) {
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
-
-  const availableThemes = {
-    default: {
-      bgcolor: "white",
-      fgcolor: "text-black",
-      title: "default",
-    },
-    darkTheme: {
-      bgcolor: "#18181B",
-      fgcolor: "text-white",
-      title: "dark theme",
-    },
-    slate: {
-      bgcolor: "#18181B",
-      fgcolor: "text-white",
-      title: "slate",
-    },
-    educational: {
-      bgcolor: "#fffbf0",
-      fgcolor: "text-black",
-      title: "educational",
-    },
-    red: {
-      bgcolor: "#7B2C35",
-      fgcolor: "text-white",
-      title: "red",
-    },
-    chromaKey: {
-      bgcolor: "#00ff00",
-      fgcolor: "text-black",
-      title: "chroma key",
-    },
-  };
 
   const handleThemeChange = (newTheme: string) => {
     try {
@@ -80,16 +48,14 @@ export default function ThemeSwitcher({ game, setGame, send }: ThemeSwitcherProp
         onChange={(e) => handleThemeChange(e.target.value)}
         aria-label={t("Select theme")}
       >
-        {Object.keys(availableThemes).map((key) => (
+        {THEMES.map((option) => (
           <option
-            value={key}
-            key={`theme-${key}`}
-            style={{
-              backgroundColor: availableThemes[key as keyof typeof availableThemes].bgcolor,
-            }}
-            className={`${availableThemes[key as keyof typeof availableThemes].fgcolor} capitalize`}
+            value={option.key}
+            key={`theme-${option.key}`}
+            style={{ backgroundColor: option.swatch.background }}
+            className={`${option.mode === "dark" ? "text-white" : "text-black"} capitalize`}
           >
-            {availableThemes[key as keyof typeof availableThemes].title}
+            {t(option.title)}
           </option>
         ))}
       </select>

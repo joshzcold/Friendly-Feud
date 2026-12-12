@@ -14,6 +14,7 @@ test.describe("Buzzers screen on seperate browser.", () => {
     buzzersPage = new HostBuzzerPage(buzzers.page);
     adminPage = new AdminPage(host.page);
 
+    await adminPage.openSettings();
     await adminPage.teamOneNameInput.fill("Alpha");
     await adminPage.teamTwoNameInput.fill("Beta");
     await adminPage.gameSelector.selectOption({ index: 1 });

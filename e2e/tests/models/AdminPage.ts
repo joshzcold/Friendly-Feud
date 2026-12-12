@@ -96,6 +96,8 @@ class AdminPage {
   playTitleMusicButton: Locator;
   pauseTitleMusicButton: Locator;
   hostPassword: Locator;
+  settingsButton: Locator;
+  settingsPanel: Locator;
 
   /**
    * @param {import('playwright').Page} page
@@ -205,6 +207,16 @@ class AdminPage {
     this.playTitleMusicButton = page.locator("#playTitleMusicButton");
     this.pauseTitleMusicButton = page.locator("#pauseTitleMusicButton");
     this.hostPassword = page.getByTestId("hostPassword")
+    this.settingsButton = page.getByTestId("settingsButton")
+    this.settingsPanel = page.getByTestId("settingsPanel")
+  }
+
+  /** Team names, title text, theme and the host password live in the Game Setup panel. */
+  async openSettings() {
+    if (!(await this.settingsPanel.isVisible())) {
+      await this.settingsButton.click();
+    }
+    await this.settingsPanel.waitFor({ state: "visible" });
   }
 }
 
