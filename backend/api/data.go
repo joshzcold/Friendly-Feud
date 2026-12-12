@@ -7,7 +7,7 @@ import (
 )
 
 func mergeGame(game *game, newData *game) {
-	game.Round = newData.Round 
+	game.Round = newData.Round
 	game.Rounds = newData.Rounds
 	game.FinalRound = newData.FinalRound
 	game.FinalRound2 = newData.FinalRound2
@@ -19,6 +19,12 @@ func mergeGame(game *game, newData *game) {
 	game.Teams = newData.Teams
 	game.Title = newData.Title
 	game.TitleText = newData.TitleText
+	// Avatars are owned by players, so keep the server's copy over whatever the admin sent.
+	for id, player := range newData.RegisteredPlayers {
+		if existing, ok := game.RegisteredPlayers[id]; ok && player != nil {
+			player.Avatar = existing.Avatar
+		}
+	}
 	game.RegisteredPlayers = newData.RegisteredPlayers
 }
 

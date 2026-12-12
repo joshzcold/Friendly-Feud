@@ -250,8 +250,9 @@ func registerPlayer(room *room, playerName string, client *Client) string {
 	room.mu.Lock()
 	defer room.mu.Unlock()
 	room.Game.RegisteredPlayers[playerID] = &registeredPlayer{
-		Name: playerName,
-		Team: nil,
+		Name:   playerName,
+		Team:   nil,
+		Avatar: randomAvatar(),
 	}
 	room.registeredClients[playerID] = &RegisteredClient{
 		id:     playerID,

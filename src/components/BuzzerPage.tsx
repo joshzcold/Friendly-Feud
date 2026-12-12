@@ -1,3 +1,5 @@
+import AvatarPicker from "@/components/Avatar/AvatarPicker";
+import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
 import FinalPage from "@/components/FinalPage";
 import QuestionBoard from "@/components/QuestionBoard";
 import Round from "@/components/Round";
@@ -6,11 +8,12 @@ import StrikeOverlay from "@/components/StrikeOverlay";
 import TeamName from "@/components/TeamName";
 import TitleLogo from "@/components/TitleLogo";
 import { ERROR_CODES } from "@/i18n/errorCodes";
+import { avatarsEnabled } from "@/lib/avatars";
 import { getTeamDisplayName } from "@/lib/utils";
-import { Game, WSEvent } from "@/types/game";
+import { Avatar, Game, WSAction, WSEvent } from "@/types/game";
 // @ts-expect-error cookie-cutter is not typed
 import cookieCutter from "cookie-cutter";
-import { EyeOff } from "lucide-react";
+import { Check, EyeOff, Pencil } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +37,7 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
   const [buzzed, setBuzzed] = useState(false);
   const [timer, setTimer] = useState(0);
   const [showMistake, setShowMistake] = useState<number | null>(null);
+  const [editingAvatar, setEditingAvatar] = useState(false);
   const refreshCounterRef = useRef(0);
   const mistakeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -41,6 +45,10 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
     data.room = room;
     data.id = id;
     ws.current.send(JSON.stringify(data));
+  };
+
+  const setAvatar = (avatar: Avatar) => {
+    send({ action: WSAction.SET_AVATAR, avatar });
   };
 
   const playBuzzerSound = () => {
@@ -136,6 +144,7 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
     return <div></div>;
   }
   const currentPlayer = game.registeredPlayers[id];
+  const showAvatars = avatarsEnabled(game);
   if (currentPlayer?.hidden)
     return (
       <div className="flex min-h-screen flex-col items-center justify-center text-foreground">
@@ -147,17 +156,46 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
     return (
       <>
         <StrikeOverlay count={showMistake} />
-        <button
-          id="quitButton"
-          className="text-1xl z-50 w-24 self-end rounded-lg bg-secondary-900 p-2 font-bold uppercase shadow-md hover:bg-secondary-300"
-          onClick={() => {
-            send({ action: "quit" });
-          }}
-        >
-          {t("quit")}
-        </button>
+        <div className="relative z-50 flex w-full flex-row items-center justify-between gap-3">
+          {showAvatars && currentPlayer?.team != null ? (
+            <button
+              id="editAvatarButton"
+              title={t("Change avatar")}
+              aria-label={t("Change avatar")}
+              aria-expanded={editingAvatar}
+              className={`flex min-w-0 flex-row items-center gap-2 rounded-full border-2 bg-secondary-300 py-1 pl-1 pr-3 shadow-md hover:shadow-lg ${
+                editingAvatar ? "border-sky-600" : "border-transparent"
+              }`}
+              onClick={() => setEditingAvatar(!editingAvatar)}
+            >
+              <PlayerAvatar avatar={currentPlayer.avatar} size={36} />
+              <span className="min-w-0 truncate font-bold text-foreground">
+                {editingAvatar ? t("Done") : currentPlayer.name}
+              </span>
+              {editingAvatar ? (
+                <Check className="size-4 shrink-0 text-foreground" aria-hidden />
+              ) : (
+                <Pencil className="size-4 shrink-0 text-foreground" aria-hidden />
+              )}
+            </button>
+          ) : (
+            <div />
+          )}
+          <button
+            id="quitButton"
+            className="text-1xl w-24 shrink-0 rounded-lg bg-secondary-900 p-2 font-bold uppercase shadow-md hover:bg-secondary-300"
+            onClick={() => {
+              send({ action: "quit" });
+            }}
+          >
+            {t("quit")}
+          </button>
+        </div>
         {id in game.registeredPlayers && game.registeredPlayers[id].team !== null ? (
           <>
+            {showAvatars && editingAvatar && (
+              <AvatarPicker name={currentPlayer.name} avatar={currentPlayer.avatar} onChange={setAvatar} />
+            )}
             {!game.title && !game.is_final_round ? (
               <div className="flex flex-col space-y-5">
                 <ScaleToFit>
@@ -224,9 +262,10 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
                           key={`buzzer-${x.id}-${i}`}
                           className="text-1xl flex flex-row space-x-2 md:text-2xl lg:text-2xl"
                         >
-                          <div className="grow">
+                          <div className="flex grow flex-row items-center gap-2">
+                            {showAvatars && <PlayerAvatar avatar={player?.avatar} size={28} />}
                             <p id={`buzzedList${i}Name`} className="w-20 truncate text-left text-foreground">
-                              {t("number", { count: i + 1 })}. {game.registeredPlayers[x.id].name}
+                              {t("number", { count: i + 1 })}. {player?.name}
                             </p>
                           </div>
                           <div className="grow">
@@ -255,9 +294,14 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
                     <FinalPage game={game} timer={timer} />
                   </div>
                 ) : (
-                  <div>
+                  <div
+                    id="waitingForHost"
+                    className={`flex flex-col justify-center ${
+                      showAvatars && editingAvatar ? "py-6" : "min-h-[calc(100dvh-7rem)]"
+                    }`}
+                  >
                     {game.settings.logo_url ? (
-                      <div className="relative mx-auto w-full max-h-[40vh] aspect-[16/9]">
+                      <div className="relative mx-auto aspect-[16/9] max-h-[40vh] w-full max-w-md">
                         <Image
                           fill
                           style={{ objectFit: "contain" }}
@@ -268,9 +312,11 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
                         />
                       </div>
                     ) : (
-                      <TitleLogo insert={game.title_text} />
+                      <div className="mx-auto mt-16 w-3/4 max-w-md">
+                        <TitleLogo insert={game.title_text} />
+                      </div>
                     )}
-                    <p id="waitingForHostText" className="py-12 text-center text-3xl text-foreground">
+                    <p id="waitingForHostText" className="pt-8 text-center text-3xl text-foreground">
                       {t("Waiting for host to start")}
                     </p>
                   </div>
@@ -280,100 +326,87 @@ export default function BuzzerPage({ ws, game, id, setGame, room, setTeam, team 
           </>
         ) : (
           <>
-            <div>
-              <div className="flex flex-col space-y-6 py-12">
-                {game.settings.logo_url ? (
-                  <div className="relative mx-auto w-full max-w-md max-h-[40vh] aspect-[16/9]">
-                    <Image
-                      id="titleLogoUserUploaded"
-                      fill
-                      style={{ objectFit: "contain" }}
-                      src={`${game.settings.logo_url}?v=${Date.now()}`}
-                      alt="Game logo"
-                      priority
-                      unoptimized
-                    />
-                  </div>
-                ) : (
+            <div className="flex flex-col gap-6 pb-8">
+              {game.settings.logo_url ? (
+                <div className="relative mx-auto aspect-[16/9] max-h-[20vh] w-full max-w-xs">
+                  <Image
+                    id="titleLogoUserUploaded"
+                    fill
+                    style={{ objectFit: "contain" }}
+                    src={`${game.settings.logo_url}?v=${Date.now()}`}
+                    alt="Game logo"
+                    priority
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="mx-auto mt-12 w-2/3 max-w-xs">
                   <TitleLogo insert={game.title_text} />
-                )}
-                <div className="flex flex-row justify-center">
-                  <h1 className="text-3xl text-foreground">
-                    {t("team")}:{" "}
-                    {team != null ? getTeamDisplayName(game.teams[team].name, team, t) : t("pick your team")}
-                  </h1>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <button
-                    id="joinTeam1"
-                    className={`rounded-md bg-primary-200 p-5 hover:shadow-md ${
-                      team === 0 ? "border-2 border-sky-600" : ""
-                    }`}
-                    onClick={() => {
-                      setTeam(0);
-                    }}
-                  >
-                    {getTeamDisplayName(game.teams[0].name, 0, t)}
-                  </button>
+              )}
 
-                  <button
-                    id="joinTeam2"
-                    className={`rounded-md bg-primary-200 p-5 hover:shadow-md ${
-                      team === 1 ? "border-2 border-sky-600" : ""
-                    }`}
-                    onClick={() => {
-                      setTeam(1);
-                    }}
-                  >
-                    {getTeamDisplayName(game.teams[1].name, 1, t)}
-                  </button>
+              {showAvatars && currentPlayer && (
+                <AvatarPicker name={currentPlayer.name} avatar={currentPlayer.avatar} onChange={setAvatar} />
+              )}
+
+              <div className="flex flex-col gap-3">
+                <h1 className="text-center text-2xl capitalize text-foreground">
+                  {team != null ? getTeamDisplayName(game.teams[team].name, team, t) : t("pick your team")}
+                </h1>
+                <div className="grid grid-cols-2 gap-3">
+                  {[0, 1].map((teamIndex) => (
+                    <button
+                      key={teamIndex}
+                      id={`joinTeam${teamIndex + 1}`}
+                      aria-pressed={team === teamIndex}
+                      className={`rounded-lg bg-primary-200 p-4 text-lg hover:shadow-md ${
+                        team === teamIndex ? "font-bold ring-4 ring-sky-600" : ""
+                      }`}
+                      onClick={() => setTeam(teamIndex)}
+                    >
+                      {getTeamDisplayName(game.teams[teamIndex].name, teamIndex, t)}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex flex-row justify-center">
-                  <button
-                    id="registerBuzzerButton"
-                    disabled={team === null}
-                    className={`rounded-md bg-success-200 px-16 py-8 font-bold uppercase hover:shadow-md ${
-                      team === null ? "cursor-not-allowed opacity-50 hover:shadow-none" : ""
-                    }`}
-                    onClick={() => {
-                      if (team != null) {
-                        send({ action: "registerbuzz", team: team });
-                      }
-                    }}
-                  >
-                    {t("play")}
-                  </button>
-                </div>
+                <button
+                  id="registerBuzzerButton"
+                  disabled={team === null}
+                  className={`w-full rounded-lg bg-success-200 py-5 text-xl font-bold uppercase hover:shadow-md ${
+                    team === null ? "cursor-not-allowed opacity-50 hover:shadow-none" : ""
+                  }`}
+                  onClick={() => {
+                    if (team != null) {
+                      send({ action: "registerbuzz", team: team });
+                    }
+                  }}
+                >
+                  {t("play")}
+                </button>
               </div>
-              <div className="py-12">
-                <div className="flex flex-row justify-between">
-                  <div className="flex flex-row justify-center">
-                    <Link href="/game">
-                      <button
-                        id="openGameWindowButton"
-                        className="rounded-md bg-secondary-300 px-8 py-4 hover:shadow-md"
-                        onClick={() => {
-                          send({ action: "registerspectator" });
-                        }}
-                      >
-                        {t("Open Game Window")}
-                      </button>
-                    </Link>
-                  </div>
-                  <div className="flex flex-row justify-center">
-                    <Link href={`/buzzers?room=${game.room}`}>
-                      <button
-                        id="hostBuzzersWindowButton"
-                        className="rounded-md bg-secondary-300 px-8 py-4 hover:shadow-md"
-                        onClick={() => {
-                          send({ action: "registerspectator" });
-                        }}
-                      >
-                        {t("Host Buzzers")}
-                      </button>
-                    </Link>
-                  </div>
-                </div>
+
+              <div className="flex flex-row justify-center gap-3 border-t pt-6">
+                <Link href="/game">
+                  <button
+                    id="openGameWindowButton"
+                    className="rounded-md bg-secondary-300 px-4 py-2 text-sm hover:shadow-md"
+                    onClick={() => {
+                      send({ action: "registerspectator" });
+                    }}
+                  >
+                    {t("Open Game Window")}
+                  </button>
+                </Link>
+                <Link href={`/buzzers?room=${game.room}`}>
+                  <button
+                    id="hostBuzzersWindowButton"
+                    className="rounded-md bg-secondary-300 px-4 py-2 text-sm hover:shadow-md"
+                    onClick={() => {
+                      send({ action: "registerspectator" });
+                    }}
+                  >
+                    {t("Host Buzzers")}
+                  </button>
+                </Link>
               </div>
             </div>
           </>

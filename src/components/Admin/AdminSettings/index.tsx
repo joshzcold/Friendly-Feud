@@ -28,6 +28,14 @@ export default function AdminSettings({ game, setGame, send, hostPassword }: Adm
           tooltip="Hide the room code and team info on the title screen"
           settingKey="hide_join_info"
         />
+        <SettingsCheckbox
+          game={game}
+          setGame={setGame}
+          send={send}
+          label="Player Avatars"
+          tooltip="Let players pick an avatar that is shown in the game"
+          settingKey="avatars_enabled"
+        />
         <div className="flex flex-row items-center space-x-2">
           <ToolTipIcon message={t("Used when setting up buzzers on an external admin device.")} />
           <p className="text-xl capitalize text-foreground">{t("host password")}:</p>

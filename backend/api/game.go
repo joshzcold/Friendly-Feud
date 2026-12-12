@@ -18,6 +18,7 @@ type registeredPlayer struct {
 	Latency float64 `json:"latency"`
 	Name    string  `json:"name"`
 	Hidden  bool    `json:"hidden"`
+	Avatar  *avatar `json:"avatar"`
 }
 
 type buzzed struct {
@@ -36,6 +37,7 @@ type settings struct {
 	PlayerBuzzerSound    bool   `json:"player_buzzer_sound"`
 	FirstBuzzerSoundOnly bool   `json:"first_buzzer_sound_only"`
 	HideJoinInfo         bool   `json:"hide_join_info"`
+	AvatarsEnabled       bool   `json:"avatars_enabled"`
 }
 
 type team struct {
@@ -111,6 +113,7 @@ func NewGame(roomCode string) room {
 				HideQuestions:   true,
 				Theme:           "default",
 				FinalRoundTitle: nil,
+				AvatarsEnabled:  true,
 			},
 			Teams: []team{
 				{

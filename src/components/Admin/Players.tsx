@@ -1,4 +1,6 @@
-import { Game } from "@/src/types/game";
+import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
+import { avatarsEnabled } from "@/lib/avatars";
+import { Avatar, Game } from "@/src/types/game";
 import { Eye, EyeOff } from "lucide-react";
 import { Dispatch, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,7 +95,8 @@ function TeamSection({ team, teamNumber, game, setGame, ws, room }: TeamSectionP
       {team.map((player, index) => (
         <div key={`teamSection-player-${player.id}`} className="m-2 flex flex-row items-center space-x-5 border-2">
           {/* Player information */}
-          <div className="grow">
+          <div className="flex grow flex-row items-center gap-2 pl-2">
+            {avatarsEnabled(game) && <PlayerAvatar avatar={player.avatar} size={32} />}
             <p className="uppercase text-foreground">{player.name}</p>
           </div>
           {/* Player action buttons */}
@@ -123,19 +126,20 @@ interface Player {
   id: string;
   name: string;
   hidden: boolean;
+  avatar?: Avatar | null;
 }
 
 export default function Players({ game, setGame, ws, room }: PlayersProps) {
   const teams: Player[][] = [[], []];
   Object.entries(game.registeredPlayers || []).forEach(([id, player]) => {
     if ("team" in player && player.team !== null) {
-      teams[player.team]?.push({ id, name: player.name, hidden: player.hidden });
+      teams[player.team]?.push({ id, name: player.name, hidden: player.hidden, avatar: player.avatar });
     }
   });
 
   return (
     <div className="grow">
-      <div className="flex h-48 grow flex-row overflow-y-scroll rounded border-4 p-2 text-center">
+      <div id="playersList" className="flex h-48 grow flex-row overflow-y-scroll rounded border-4 p-2 text-center">
         {/* Team 1 section */}
         <div className="grow">
           <p className="text-foreground">{game.teams[0].name}</p>
