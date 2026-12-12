@@ -6,7 +6,6 @@ import translationET from "public/locales/et/translation.json";
 import translationFR from "public/locales/fr/translation.json";
 import translationID from "public/locales/id/translation.json";
 import { initReactI18next } from "react-i18next";
-import format from "./i18n-format";
 import { defaultLanguage, supportedLanguages } from "./languages";
 
 const resources = {
@@ -42,9 +41,6 @@ i18n
     detection: {
       order: ["localStorage", "navigator", "htmlTag"],
       caches: ["localStorage"],
-    },
-    interpolation: {
-      format,
     },
   });
 
