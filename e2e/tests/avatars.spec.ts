@@ -83,6 +83,32 @@ test("quick emoji and color picks both stick on a slow connection", async ({ bro
   await expect(avatar).toHaveCSS("background-color", "rgb(236, 72, 153)");
 });
 
+test("a pick the server never receives is undone after a timeout", async ({ browser }) => {
+  const s = new Setup(browser);
+  await s.host();
+  const page = await (await browser.newContext()).newPage();
+  // Drop set_avatar messages on their way to the server, as if they were lost.
+  await page.routeWebSocket(/\/api\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (!String(message).includes('"set_avatar"')) server.send(message);
+    });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const loginPage = new LoginPage(page);
+  await loginPage.roomCodeInput.fill(s.roomCode as string);
+  await loginPage.playerNameInput.fill("Lost Pick");
+  await loginPage.joinRoomButton.click();
+
+  const picker = new AvatarPicker(page);
+  const serverEmoji = (await picker.preview.textContent()) as string;
+  const lostEmoji = serverEmoji === "🍕" ? "🌮" : "🍕";
+  await picker.choose(4, lostEmoji);
+  await expect(picker.preview).toHaveText(lostEmoji);
+
+  await expect(picker.preview).toHaveText(serverEmoji, { timeout: 8000 });
+});
+
 test("the host can turn avatars back on", async ({ browser }) => {
   const s = new Setup(browser);
   const host = await s.host();

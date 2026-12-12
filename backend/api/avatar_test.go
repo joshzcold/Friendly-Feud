@@ -1,9 +1,11 @@
 package api
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"slices"
+	"sync"
 	"testing"
 )
 
@@ -120,4 +122,43 @@ func TestMergeGameIgnoresNilPlayers(t *testing.T) {
 	if current.RegisteredPlayers["x"] == nil || current.RegisteredPlayers["x"].Name != "X" {
 		t.Fatalf("expected player x to be stored, got %+v", current.RegisteredPlayers["x"])
 	}
+}
+
+func TestMergeGameValidatesAvatarsOfUnknownPlayers(t *testing.T) {
+	current := &game{RegisteredPlayers: map[string]*registeredPlayer{}}
+	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{
+		"bad":  {Name: "Bad", Avatar: &avatar{Emoji: "anything", Color: "#000"}},
+		"none": {Name: "None"},
+		"good": {Name: "Good", Avatar: &avatar{Emoji: "🦊", Color: "teal"}},
+	}})
+
+	for id, player := range current.RegisteredPlayers {
+		if !validAvatar(player.Avatar) {
+			t.Fatalf("player %s kept an invalid avatar %+v", id, player.Avatar)
+		}
+	}
+	if got := current.RegisteredPlayers["good"].Avatar; got.Emoji != "🦊" || got.Color != "teal" {
+		t.Fatalf("expected a valid avatar to be kept, got %+v", got)
+	}
+}
+
+// Run with -race: host updates must not touch the players map while players join.
+func TestNewDataConcurrentWithJoins(t *testing.T) {
+	memoryStore, _, playerID := newAvatarTestRoom(t)
+	room, _ := memoryStore.getRoom(nil, "AVTR")
+	host := &Client{send: make(chan []byte, 256), stop: make(chan bool, 1)}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func(index int) {
+			defer wg.Done()
+			registerPlayer(&room, fmt.Sprintf("Joiner %d", index), &Client{})
+		}(i)
+	}
+	for i := 0; i < 50; i++ {
+		data := map[string]any{"registeredPlayers": map[string]any{playerID: map[string]any{"name": "Player"}}}
+		NewData(host, &Event{Room: "AVTR", Data: data})
+	}
+	wg.Wait()
 }

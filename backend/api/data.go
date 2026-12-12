@@ -27,6 +27,8 @@ func mergeGame(game *game, newData *game) {
 		}
 		if existing, ok := game.RegisteredPlayers[id]; ok && existing != nil {
 			player.Avatar = existing.Avatar
+		} else if !validAvatar(player.Avatar) {
+			player.Avatar = randomAvatar()
 		}
 	}
 	game.RegisteredPlayers = newData.RegisteredPlayers
@@ -38,8 +40,6 @@ func NewData(client *Client, event *Event) GameError {
 	if storeError.code != "" {
 		return storeError
 	}
-	copyRound := room.Game.Round
-	copyTitle := room.Game.Title
 	newData := game{}
 	rawData, err := json.Marshal(event.Data)
 	if err != nil {
@@ -49,19 +49,28 @@ func NewData(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	mergeGame(room.Game, &newData)
-	setTick(client, event)
 
-	if copyRound != newData.Round || copyTitle != newData.Title {
+	room.ensureMu()
+	room.mu.Lock()
+	roundChanged := room.Game.Round != newData.Round || room.Game.Title != newData.Title
+	mergeGame(room.Game, &newData)
+	if roundChanged {
 		room.Game.Buzzed = []buzzed{}
 		room.Game.RoundStartTime = time.Now().UTC().UnixMilli()
+	}
+	room.mu.Unlock()
+	setTick(client, event)
+
+	if roundChanged {
 		message, err := NewSendClearBuzzers()
 		if err != nil {
 			return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 		}
 		room.Hub.broadcast <- message
 	}
+	room.mu.RLock()
 	message, err := NewSendData(room.Game)
+	room.mu.RUnlock()
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}

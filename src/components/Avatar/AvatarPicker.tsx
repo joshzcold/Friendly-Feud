@@ -5,6 +5,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+// How long to wait for the server to confirm a pick before showing its avatar again.
+const PENDING_TIMEOUT_MS = 5000;
+
 interface AvatarPickerProps {
   name: string;
   avatar?: Avatar | null;
@@ -16,20 +19,37 @@ export default function AvatarPicker({ name, avatar, onChange }: AvatarPickerPro
   const [current, setCurrent] = useState<Avatar>(() => avatar ?? { emoji: AVATAR_EMOJIS[0], color: "slate" });
   // Last avatar sent to the server; older server replies are ignored until this one comes back.
   const pendingRef = useRef<Avatar | null>(null);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const avatarRef = useRef(avatar);
+  avatarRef.current = avatar;
+
+  const clearPending = () => {
+    pendingRef.current = null;
+    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current = null;
+  };
+
+  useEffect(() => clearPending, []);
 
   useEffect(() => {
     if (!avatar) return;
     const pending = pendingRef.current;
     if (pending) {
       if (pending.emoji !== avatar.emoji || pending.color !== avatar.color) return;
-      pendingRef.current = null;
+      clearPending();
     }
     setCurrent(avatar);
   }, [avatar?.emoji, avatar?.color]);
 
   const choose = (next: Avatar) => {
     if (next.emoji === current.emoji && next.color === current.color) return;
+    clearPending();
     pendingRef.current = next;
+    // If the pick is lost or rejected, stop waiting and show what the server has.
+    pendingTimerRef.current = setTimeout(() => {
+      clearPending();
+      if (avatarRef.current) setCurrent(avatarRef.current);
+    }, PENDING_TIMEOUT_MS);
     setCurrent(next);
     onChange(next);
   };
