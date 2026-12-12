@@ -106,3 +106,18 @@ func TestAvatarListsMatchFrontend(t *testing.T) {
 		t.Fatalf("color lists differ:\nfrontend: %v\nbackend:  %v", colors, avatarColors)
 	}
 }
+
+func TestMergeGameIgnoresNilPlayers(t *testing.T) {
+	current := &game{RegisteredPlayers: map[string]*registeredPlayer{}}
+
+	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{"x": nil}})
+	if _, ok := current.RegisteredPlayers["x"]; ok {
+		t.Fatal("expected nil player entry to be dropped")
+	}
+
+	// Previously this dereferenced the stored nil entry and crashed the server.
+	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{"x": {Name: "X"}}})
+	if current.RegisteredPlayers["x"] == nil || current.RegisteredPlayers["x"].Name != "X" {
+		t.Fatalf("expected player x to be stored, got %+v", current.RegisteredPlayers["x"])
+	}
+}

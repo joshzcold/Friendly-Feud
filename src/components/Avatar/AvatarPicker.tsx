@@ -13,7 +13,27 @@ interface AvatarPickerProps {
 
 export default function AvatarPicker({ name, avatar, onChange }: AvatarPickerProps) {
   const { t } = useTranslation();
-  const current = avatar ?? { emoji: AVATAR_EMOJIS[0], color: "slate" };
+  const [current, setCurrent] = useState<Avatar>(() => avatar ?? { emoji: AVATAR_EMOJIS[0], color: "slate" });
+  // Last avatar sent to the server; older server replies are ignored until this one comes back.
+  const pendingRef = useRef<Avatar | null>(null);
+
+  useEffect(() => {
+    if (!avatar) return;
+    const pending = pendingRef.current;
+    if (pending) {
+      if (pending.emoji !== avatar.emoji || pending.color !== avatar.color) return;
+      pendingRef.current = null;
+    }
+    setCurrent(avatar);
+  }, [avatar?.emoji, avatar?.color]);
+
+  const choose = (next: Avatar) => {
+    if (next.emoji === current.emoji && next.color === current.color) return;
+    pendingRef.current = next;
+    setCurrent(next);
+    onChange(next);
+  };
+
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(() =>
     Math.max(
@@ -125,7 +145,7 @@ export default function AvatarPicker({ name, avatar, onChange }: AvatarPickerPro
                       className={`flex size-11 items-center justify-center rounded-lg bg-secondary-300 text-2xl hover:shadow-md ${
                         current.emoji === emoji ? "border-2 border-sky-600" : ""
                       }`}
-                      onClick={() => onChange({ ...current, emoji })}
+                      onClick={() => choose({ ...current, emoji })}
                     >
                       {emoji}
                     </button>
@@ -178,7 +198,7 @@ export default function AvatarPicker({ name, avatar, onChange }: AvatarPickerPro
               current.color === colorName ? "ring-4 ring-sky-600 ring-offset-2" : ""
             }`}
             style={{ backgroundColor: hex }}
-            onClick={() => onChange({ ...current, color: colorName })}
+            onClick={() => choose({ ...current, color: colorName })}
           />
         ))}
       </div>

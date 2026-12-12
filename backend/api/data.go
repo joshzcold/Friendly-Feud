@@ -21,7 +21,11 @@ func mergeGame(game *game, newData *game) {
 	game.TitleText = newData.TitleText
 	// Avatars are owned by players, so keep the server's copy over whatever the admin sent.
 	for id, player := range newData.RegisteredPlayers {
-		if existing, ok := game.RegisteredPlayers[id]; ok && player != nil {
+		if player == nil {
+			delete(newData.RegisteredPlayers, id)
+			continue
+		}
+		if existing, ok := game.RegisteredPlayers[id]; ok && existing != nil {
 			player.Avatar = existing.Avatar
 		}
 	}

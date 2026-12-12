@@ -7,8 +7,15 @@ import { BuzzerPage } from "./models/BuzzerPage.js";
 import { LoginPage } from "./models/LoginPage.js";
 
 /** Joins the room up to the team picker, where the avatar picker is shown. */
-async function joinWithoutTeam(browser: Browser, s: Setup, name: string): Promise<Page> {
+async function joinWithoutTeam(browser: Browser, s: Setup, name: string, serverDelayMs = 0): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
+  if (serverDelayMs > 0) {
+    // Simulate a slow connection by holding back every message from the server.
+    await page.routeWebSocket(/\/api\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((message) => setTimeout(() => ws.send(message), serverDelayMs));
+    });
+  }
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const loginPage = new LoginPage(page);
   await loginPage.roomCodeInput.fill(s.roomCode as string);
@@ -48,6 +55,32 @@ test("players can pick an avatar that shows in the game and the host can turn av
   await host.page.getByLabel("Player Avatars").uncheck();
   await expect(spectator.page.getByRole("img", { name: "🚀" })).not.toBeVisible();
   await expect(picker.editButton).not.toBeVisible();
+});
+
+test("quick emoji and color picks both stick on a slow connection", async ({ browser }) => {
+  const s = new Setup(browser);
+  await s.host();
+  const spectator = await s.addPlayer(PlayerType.SPECTATOR);
+  const player = await joinWithoutTeam(browser, s, "Slow Player", 700);
+  const picker = new AvatarPicker(player);
+
+  await picker.pageDot(2).click();
+  await picker.emoji("🦊").click();
+  await picker.color("teal").click();
+  await picker.pageDot(4).click();
+  await picker.emoji("🍕").click();
+  await picker.color("pink").click();
+
+  // Late replies for the earlier picks must not roll the picker back.
+  await expect(picker.preview).toHaveText("🍕");
+  await player.waitForTimeout(1500);
+  await expect(picker.preview).toHaveText("🍕");
+  await expect(picker.preview).toHaveCSS("background-color", "rgb(236, 72, 153)");
+
+  await play(player, 0);
+  const avatar = spectator.page.getByRole("img", { name: "🍕" });
+  await expect(avatar).toBeVisible();
+  await expect(avatar).toHaveCSS("background-color", "rgb(236, 72, 153)");
 });
 
 test("the host can turn avatars back on", async ({ browser }) => {
