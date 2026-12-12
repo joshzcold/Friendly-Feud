@@ -1,3 +1,4 @@
+import { THEME_KEYS } from "@/lib/themes";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { useEffect, useState } from "react";
 
@@ -18,14 +19,8 @@ const ThemeProvider = ({ children }: ThemeProviderProps) => {
     <NextThemesProvider
       attribute="class"
       defaultTheme="default"
-      value={{
-        default: "default",
-        darkTheme: "darkTheme",
-        slate: "slate",
-        educational: "educational",
-        red: "red",
-        chromaKey: "chromaKey",
-      }}
+      value={Object.fromEntries(THEME_KEYS.map((key) => [key, key]))}
+      themes={THEME_KEYS}
       storageKey="theme"
     >
       {children}

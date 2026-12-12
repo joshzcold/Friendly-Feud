@@ -1,116 +1,329 @@
 import CreateNewGameButton from "@/components/Admin/CreateNewGameButton";
-import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
-import BackToLoginButton from "@/components/BackToLoginButton";
-import Link from "next/link";
+import { Callout, Control, ControlList, HelpLayout, Kbd, Screenshot, Step, Steps } from "@/components/Help";
 
-<div className="relative fixed">
-<div className="flex justify-center w-full py-12 px-10 md:px-2 bg-background overflow-y-scroll overflow-x-hidden">
-
-<div className="w-full">
-
-<div className="flex justify-between">
-  <BackToLoginButton />
-  <ThemeSwitcher setGame={() => {}} send={() => {}} game={{ settings: { theme: null } }} />
-</div>
+<HelpLayout
+  sections={[
+    "Quick start",
+    "The host screen",
+    "Running a round",
+    "The final round",
+    "Game Setup",
+    "Showing the game on a TV",
+    "Buzzers",
+    "Making your own questions",
+    "Troubleshooting",
+  ]}
+>
 
 # Friendly Feud Help
 
-Friendly feud is a free to play, open source game meant to host your own game show with your friends and family.
+Friendly Feud is a free, open source game show you can host for a class, a party or your family. One person runs the game from the **host screen**, the game itself shows on a TV or projector, and players buzz in from their phones.
 
-The source code for friendly feud is located at [Github](https://github.com/joshzcold/Friendly-Feud)
+The source code is on [GitHub](https://github.com/joshzcold/Friendly-Feud).
 
-## Creating Custom Games
+## Quick start
 
-Friendly Feud has a built in game creator located at [/new](/new) or by clicking the "Create New Game" button on the admin page.
+<Steps>
+<Step title="Host a game">
+
+On the home page press **Host**. You get a four-letter **room code** and the host screen.
+
+</Step>
+<Step title="Pick your questions">
+
+Choose a ready-made question set from the list, upload your own file, or press **Create New Game** to write one.
+
+</Step>
+<Step title="Put the game on the TV">
+
+Press **Open Game Window** and move that window to the TV or projector. Make it full screen with <Kbd>F11</Kbd>.
+
+</Step>
+<Step title="Let players join">
+
+Players go to this website on their phone, type the room code and their name and press **Play**. Then they pick a team and press **Play** again. Their names appear in the **Players** list.
+
+</Step>
+<Step title="Start playing">
+
+When everyone is in, press **Start Round 1**.
+
+</Step>
+</Steps>
+
+<Screenshot
+  src="/img/docs/admin_title_screen.png"
+  alt="The host screen on the title screen, with a preview of the TV and the getting started steps"
+  caption="Before the game starts, the host screen shows a preview of the TV's title screen."
+/>
+
+## The host screen
+
+The host screen always shows what is on the TV right now, with the buttons you need right next to it.
+
+<Screenshot
+  src="/img/docs/admin_round.png"
+  alt="The host screen during a round"
+  caption="The host screen during a round."
+/>
+
+<ControlList>
+  <Control name="Top bar">The room code, **Open Game Window**, **Game Setup**, **Help** and **Quit**.</Control>
+  <Control name="On the TV">
+    Says which screen the TV is showing, such as *Round 2 of 6*. Use the buttons beside it to switch screens: **Title
+    Screen**, **Start Round 1**, the round picker, **Next Round** and **Final Round**. The button you most likely need
+    next is the biggest one.
+  </Control>
+  <Control name="Stage">
+    A copy of the TV with the controls built in. It changes to match the title screen, a round or the final round.
+  </Control>
+  <Control name="Sidebar">
+    **Buzzer Order**, the **Players** list and **Title Music**. These are there on every screen.
+  </Control>
+</ControlList>
+
+## Running a round
+
+<Screenshot
+  src="/img/docs/admin_round_board.png"
+  alt="The round controls: team panels on each side of the answer board"
+  caption="Team controls sit on either side of the board, just like on the TV."
+/>
+
+### Revealing answers
+
+You can read every answer on your screen. Answers the TV is still hiding have a **dashed outline** and say _Hidden - click to reveal_. Click an answer to reveal it on the TV, with a sound. Click it again to hide it.
+
+Each revealed answer adds its points to the round's **Points** box.
+
+### Strikes and points
+
+<ControlList>
+  <Control name="Strike">
+    Gives that team a strike and shows the big X on the TV. Three strikes fill the boxes under the team's score.
+  </Control>
+  <Control name="Give N points">
+    Adds the round's points to that team's score. You can do this once per round; it turns into **Points given**.
+  </Control>
+  <Control name="Show X (no strike)">
+    Flashes the X on the TV without counting a strike. Handy for a wrong face-off answer.
+  </Control>
+  <Control name="Reset Strikes">Clears both teams' strikes.</Control>
+  <Control name="Points multiplier">
+    Multiplies every answer's points this round. Use <Kbd>+</Kbd> to make a round worth double or triple.
+  </Control>
+  <Control name="Show / Hide questions">Chooses whether the question text is shown on the TV.</Control>
+</ControlList>
+
+### Who buzzed first
+
+When a player buzzes, their team's panel lights up with their name, and the full order appears in **Buzzer Order** with how fast each player was. Press **Clear Buzzers** to let everyone buzz again. Moving to another round also clears them.
+
+<Callout type="tip">
+  Pressing **Next Round** clears both teams' strikes and the buzzers, so each round starts fresh.
+</Callout>
+
+### Players
+
+In the **Players** list you can:
+
+- **Blindfold** a player (eye button). Their phone stops showing the board, so they can't see the answers.
+- **Remove** a player (person button) to take them out of the game.
+
+## The final round
+
+Press **Final Round** in the bar at the top. Two players answer the same questions, one after the other, against the clock.
+
+<Screenshot
+  src="/img/docs/admin_final_round.png"
+  alt="The final round controls shown as a copy of the TV board"
+  caption="The column being played holds the controls. The other column shows exactly what the TV shows."
+/>
+
+<Steps>
+<Step title="Start the timer">
+
+Press **Start Timer**. The countdown shows on your screen and on the TV.
+
+</Step>
+<Step title="Type each answer">
+
+Type what the player said straight into the black answer box for each question.
+
+</Step>
+<Step title="Reveal, match and award">
+
+When the time is up, go down the list: press **Reveal Answer**, pick the matching answer from the list (or _No Answer_), then press **Award points**.
+
+</Step>
+<Step title="Play the second player">
+
+Press **Start Final Round 2**. Player 1's answers are hidden from the TV so player 2 can't see them. You can still see them dimmed on your screen, along with _Partner's Answer_ for each question.
+
+If player 2 repeats an answer, press **Already Answered** to play the duplicate answer sound.
+
+</Step>
+<Step title="Show the final score">
+
+Press **Reveal First Round Answers** to show both players' answers together. The total is at the bottom; reaching **200 points** wins.
+
+</Step>
+</Steps>
+
+<Callout type="note">
+  A dashed outline means that box is still hidden on the TV. A solid white outline means it is showing. Rows turn green
+  once points are awarded.
+</Callout>
+
+## Game Setup
+
+Press **Game Setup** in the top bar to open the settings. Changes show up on the TV straight away. Press **Done** to close it.
+
+<Screenshot
+  src="/img/docs/admin_game_setup.png"
+  alt="The Game Setup panel"
+  caption="Game Setup groups every setting in one place."
+/>
+
+<ControlList>
+  <Control name="Teams">Team names and scores. Change a score here to fix a mistake.</Control>
+  <Control name="Title screen">
+    The title text, a logo image (PNG, JPEG or GIF, under 2MB), and **Hide Join Info** to hide the room code and teams
+    on the title screen.
+  </Control>
+  <Control name="Questions">Load a different question set or upload a file, or make a new game.</Control>
+  <Control name="Look and language">Pick a theme and the language for the game.</Control>
+  <Control name="Sounds">
+    **Player Buzzer Sounds** plays a sound on players' phones when they buzz. **First Press Only** limits it to the
+    first player.
+  </Control>
+  <Control name="Final Round">Rename the final round, for example to *Fast Money* or *Lightning Round*.</Control>
+  <Control name="Buzzer tablet">
+    The link and host password for a shared buzzer screen. See [Buzzers](#buzzers).
+  </Control>
+</ControlList>
+
+### Themes
+
+<ControlList>
+  <Control name="Default">White with blue answer cards.</Control>
+  <Control name="Dark Theme">Dark grey with blue cards.</Control>
+  <Control name="Slate">Dark grey with stone cards.</Control>
+  <Control name="Classroom">Warm paper white with teal cards.</Control>
+  <Control name="Chalkboard">Chalkboard green.</Control>
+  <Control name="Sunshine">Bright cream with orange cards.</Control>
+  <Control name="Ocean">Navy with cyan cards.</Control>
+  <Control name="Galaxy">Deep purple with violet cards.</Control>
+  <Control name="Crimson">Near black with red cards.</Control>
+  <Control name="Green Screen">
+    Normal colors, but the game window background turns bright green so you can key it out in video software.
+  </Control>
+</ControlList>
+
+### Title music
+
+**Title Music** in the sidebar plays music on the TV. Press **Upload Music** to use your own MP3 file (under 2MB).
+
+<Callout type="warning">
+  Browsers block sound until someone clicks the page. Click once anywhere in the game window before pressing **Play**.
+</Callout>
+
+## Showing the game on a TV
+
+**Same computer:** press **Open Game Window**, drag the new window to the TV or projector and press <Kbd>F11</Kbd> for full screen. Keep the host screen on your own monitor.
+
+**A second device**, such as a smart TV browser or another laptop:
+
+1. Go to this website on that device.
+2. Type the room code and any name, then press **Play**.
+3. Instead of picking a team, press **Open Game Window**.
+
+<Screenshot
+  src="/img/docs/game_window_round.png"
+  alt="The game window during a round"
+  caption="What players see on the TV."
+/>
+
+## Buzzers
+
+### Phones
+
+By default every player buzzes from their own phone. Their phone also shows the board, unless you blindfold them.
+
+### One shared buzzer screen
+
+If players don't have phones, use one tablet or laptop as the buzzer for both teams.
+
+<Steps>
+<Step title="Join the room on the tablet">
+
+On the tablet, go to this website, type the room code and any name, then press **Play**.
+
+</Step>
+<Step title="Press Host Buzzers">
+
+Instead of picking a team, press **Host Buzzers**.
+
+</Step>
+<Step title="Type the host password">
+
+Type the host password and press submit. You can find it on the host screen's title screen under _Optional: use a tablet as the buzzer_, or in **Game Setup** under **Buzzer tablet**.
+
+</Step>
+<Step title="Buzz">
+
+The screen shows one big button per team. Each team taps their side to buzz.
+
+</Step>
+</Steps>
+
+<Screenshot src="/img/docs/buzzer_tablet.png" alt="The shared buzzer screen with one button per team" />
+
+### Physical buttons
+
+The shared buzzer screen also listens for the keyboard: <Kbd>J</Kbd> buzzes for the first team and <Kbd>K</Kbd> for the second. Any button that can send a key press, such as a programmable USB button, works as a real buzzer. This [Adafruit big key switch guide](https://learn.adafruit.com/big-key-switch/overview) is a good place to start.
+
+## Making your own questions
+
+### The game creator
+
+Friendly Feud has a built-in game creator at [/new](/new), also reached from **Create New Game**. When you finish, you download a file that you can upload from the host screen to play.
 
 <CreateNewGameButton />
 
-When you have filled out your game you will get a file you can load back into Friendly Feud to play your game.
+### Spreadsheets (CSV)
 
-### Using CSV files for games
-
-You can create games with a spread sheet program in `.csv` format.
-
-The expected format of csv files is
-
-Rounds are split up into new lines.
-
-When submitting the csv file you will get an interactive menu to choose how many rounds from the document you want to be "rounds" vs "fast money".
+You can also write a game in any spreadsheet program and save it as a `.csv` file. Put one question per line, followed by as many answer and points pairs as you need:
 
 ```csv
 Question, Answer, Points, Answer, Points, Answer, Points...
 Question, Answer, Points, Answer, Points, Answer, Points...
 ```
 
-<img alt="CSV Loader menu" src="/img/docs/csv_loader.png" />
+When you upload it, a menu asks how many lines are regular rounds and how many are final round questions, and how long each final round timer is.
 
-With as many `Answer, Points` needed for rounds.
+<Screenshot src="/img/docs/csv_loader.png" alt="The CSV upload menu" caption="The CSV upload menu." />
 
-## Using a Separate Device as the "Game Screen"
+## Troubleshooting
 
-Sometimes its easier to have 1 device controlling the game via the Admin panel and another device being the "presentor" on a TV or a projector.
+### The music doesn't play
 
-1. On your first device. Start hosting a game
+Click once anywhere in the game window, then press **Play** again. Browsers only allow sound after the page has been clicked.
 
-<img alt="Click host button on login screen" src="/img/docs/login_click_host_button.png" />
+### A player's name doesn't show up
 
-2. On your second device. "Join" the game with any name and the room code.
+Make sure they pressed **Play** again after picking their team. Choosing a team on its own doesn't join the game.
 
-<img alt="Enter in name and room code as a spectator" src="/img/docs/login_as_spectator.png" />
+### The TV shows the wrong screen
 
-Instead of picking a team you click the button "Open Game Window"
+Check the **On the TV** bar on the host screen and press the screen you want. The TV follows the host screen.
 
-<img alt="Pick open game window after logging in." src="/img/docs/pick_open_game_window.png" />
+### Someone lost their connection
 
-<img alt="Game window on a separate device" src="/img/docs/game_window_seperate_device.png" />
+The host screen, the game window and players' phones reconnect by themselves: if the connection drops, the page reloads after about five seconds and returns to the game.
 
-The result is the game displayed in a fashion you can share with your contestants.
+### A score is wrong
 
-## Using a separate device as the buzzer
+Open **Game Setup** and type the right number in the team's **Score** box.
 
-Friendly Feud has support for buzzers with players joining the game via their mobile phones.
-However if you prefer to play Friendly Feud with 1 shared set of buzzers for the game there is a feature to do so.
-
-1. On your first device. Start hosting a game.
-
-2. On your second device "Join" the game with any name and the room code.
-
-Instead of picking a team you click the button "Host Buzzers"
-
-You will be prompted for a "Host Password"
-
-<img alt="Login as a buzzer" src="/img/docs/login_as_buzzer.png" />
-
-<img alt="Pick host buzzer option." src="/img/docs/pick_host_buzzers_option.png" />
-
-Input the password displayed on the admin page.
-
-<img alt="Copy host password from admin panel" src="/img/docs/host_password.png" />
-
-When you hit submit you should see 2 large buttons labled "Team 1" and "Team 2".
-
-> If you put in names for your teams then the buttons will display those custom team names.
-
-This screen will act as buttons for your game. The screen will show who buzzed first.
-
-This can be done on a Tablet device on a table or some other device to act as a buzzer.
-
-<img alt="Buzzer screen showing 2 large buttons." src="/img/docs/buzzers_screen_seperate_device.png" />
-
-### Use physical buttons on the host buzzer screen
-
-The host buzzer screen is setup to listeen on keyboard presses **`j`** and **`k`**.
-
-There are lots of physical button options available online, but you should look to purchase 2 that can send
-keyboard button presses.
-
-At this time, Friendly Feud has to official recommendation on what buttons you "should" buy.
-
-If I were to buy one, I would look at AliExpress or Adafruit's website for "Programmable Button"
-
-This tutorial from "Ruiz Brothers" on adafruit seems like a good tutorial https://learn.adafruit.com/big-key-switch/overview
-
-</div>
-
-</div>
-</div>
+</HelpLayout>

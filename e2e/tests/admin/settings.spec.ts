@@ -18,6 +18,7 @@ test.beforeAll(async ({ browser }) => {
   spectator = await s.addPlayer(PlayerType.SPECTATOR);
 
   await adminPage.gameSelector.selectOption({ index: 1 });
+  await adminPage.openSettings();
 });
 
 test("can edit title text", async () => {
@@ -45,7 +46,7 @@ test("can switch themes", async () => {
   const themeChanged = spectator.page.waitForFunction(() => document.body.classList.contains("darkTheme"), {
     timeout: 10000,
   });
-  await adminPage.themeSwitcherInput.selectOption({ index: 1 });
+  await adminPage.page.locator("#themeOption-darkTheme").click();
   await themeChanged;
   await expect(spectator.page.locator("body")).toHaveClass("darkTheme bg-background game-screen");
 });

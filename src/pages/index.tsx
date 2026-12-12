@@ -260,8 +260,8 @@ export default function Home() {
   function getPage() {
     if (ws.current != null && registeredRoomCode && host && game) {
       return (
-        <div className="w-full lg:flex lg:flex-row lg:justify-center">
-          <div className="sm:w-full md:w-full lg:w-3/4">
+        <div className="flex w-full flex-row justify-center">
+          <div className="w-full max-w-screen-2xl">
             <AdminPage
               // @ts-expect-error: null check isn't working for typescript
               ws={ws}

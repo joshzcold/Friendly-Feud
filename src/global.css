@@ -37,9 +37,12 @@
   font-family: "Oswald";
 }
 
+/* Green screen keeps the normal colors and only turns the game window background green. */
 body.game-screen.chromaKey,
-.game-screen.chromaKey {
+.game-screen.chromaKey,
+.game-screen.chromaKey .title-page-background {
   background-color: #00ff00 !important;
+  background-image: none !important;
 }
 
 .final-reveal {
