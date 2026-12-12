@@ -41,5 +41,7 @@ with open(values_path, "r+", encoding="utf-8") as f:
 
     f.seek(0)
     yaml.dump(data, f)
+    # A shorter tag makes the output shorter than the old file, so drop the leftover bytes.
+    f.truncate()
 
 print(f"Done. {args.tag}")
