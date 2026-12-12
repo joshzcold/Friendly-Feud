@@ -1,9 +1,14 @@
-import createMDX from "@next/mdx";
 import process from "process";
+import createMDX from "@next/mdx";
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
+  // Keep next dev from writing its own instructions into AGENTS.md.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
 };
 
 // https://github.com/vercel/next.js/discussions/57555
