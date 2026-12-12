@@ -2,6 +2,11 @@ export interface Host {
   id: string;
 }
 
+export interface Avatar {
+  emoji: string;
+  color: string;
+}
+
 export interface RegisteredPlayer {
   start: Date;
   latencies: number[];
@@ -9,6 +14,7 @@ export interface RegisteredPlayer {
   latency: number;
   name: string;
   hidden: boolean;
+  avatar?: Avatar | null;
 }
 
 export const WSAction = {
@@ -48,6 +54,7 @@ export const WSAction = {
   BUZZ: "buzz",
   REGISTER_BUZZ: "registerbuzz",
   REGISTER_SPECTATOR: "registerspectator",
+  SET_AVATAR: "set_avatar",
 } as const;
 
 type WSActionKey = keyof typeof WSAction;
@@ -73,6 +80,7 @@ export interface WSEvent {
   session?: string;
   team?: number;
   mimetype?: string;
+  avatar?: Avatar;
 
   // on WSAction.CHANGE_LANG we get a list of game files back
   // from the server to select for the user.
@@ -94,6 +102,7 @@ export interface BuzzedState {
   id?: string;
   name?: string;
   team_name?: string;
+  avatar?: Avatar | null;
 }
 
 export interface Settings {
@@ -105,6 +114,7 @@ export interface Settings {
   player_buzzer_sound: boolean;
   first_buzzer_sound_only: boolean;
   hide_join_info: boolean;
+  avatars_enabled: boolean;
 }
 
 export interface SettingsTheme {

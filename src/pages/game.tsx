@@ -7,6 +7,7 @@ import StrikeOverlay from "@/components/StrikeOverlay";
 import TeamName from "@/components/TeamName";
 import TitlePage from "@/components/Title/TitlePage";
 import { ERROR_CODES } from "@/i18n/errorCodes";
+import { avatarsEnabled } from "@/lib/avatars";
 import { getWebSocketUrl } from "@/lib/utils";
 import { BuzzedState, Game, WSAction, WSEvent } from "@/types/game";
 // @ts-expect-error: not sure if cookie-cutter is typed
@@ -153,6 +154,7 @@ export default function GamePage() {
               id: buzzerInfo.id,
               name: user.name,
               team_name: newGameData.teams[user.team ?? 0].name,
+              avatar: avatarsEnabled(newGameData) ? user.avatar : null,
             });
           } else if ("team" in buzzerInfo) {
             console.log("here");
@@ -353,9 +355,9 @@ export default function GamePage() {
               <div className="flex flex-col items-center gap-3">
                 <Round game={game} />
                 <div className="grid items-center gap-6" style={{ gridTemplateColumns: "192px auto 192px" }}>
-                  <TeamName game={game} team={0} />
+                  <TeamName game={game} team={0} showPlayers />
                   <QuestionBoard round={currentRoundData} />
-                  <TeamName game={game} team={1} />
+                  <TeamName game={game} team={1} showPlayers />
                 </div>
               </div>
             </ScaleToFit>

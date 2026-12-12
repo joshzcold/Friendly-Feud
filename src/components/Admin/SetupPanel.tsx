@@ -81,6 +81,14 @@ export default function SetupPanel({
               tooltip="Hide the room code and team info on the title screen"
               settingKey="hide_join_info"
             />
+            <SettingsCheckbox
+              game={game}
+              setGame={setGame}
+              send={send}
+              label="Player Avatars"
+              tooltip="Let players pick an avatar that is shown in the game"
+              settingKey="avatars_enabled"
+            />
           </div>
         </Panel>
 

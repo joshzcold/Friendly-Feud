@@ -1,7 +1,8 @@
 import RoomCode from "@/components/Title/RoomCode";
 import Team from "@/components/Title/Team";
 import TitleLogo from "@/components/TitleLogo";
-import { Game } from "@/types/game";
+import { avatarsEnabled } from "@/lib/avatars";
+import { Game, RegisteredPlayer } from "@/types/game";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
@@ -32,17 +33,10 @@ export default function TitlePage({ game }: TitlePageProps) {
   }, []);
 
   function returnTeamMates(team: number) {
-    const players: string[] = [];
-    console.debug(game);
-    Object.keys(game.registeredPlayers).forEach((k) => {
-      console.debug(k);
-      if (game.registeredPlayers[k].team === team) {
-        players.push(game.registeredPlayers[k].name);
-      }
-    });
-    console.debug(players);
-    return players;
+    return Object.values(game.registeredPlayers).filter((player: RegisteredPlayer) => player.team === team);
   }
+
+  const showAvatars = avatarsEnabled(game);
 
   return (
     <div className="title-page-background min-w-screen flex min-h-screen flex-col items-center justify-center bg-gradient-to-t from-primary-900 via-primary-200 to-primary-900 py-5">
@@ -80,9 +74,9 @@ export default function TitlePage({ game }: TitlePageProps) {
             transition: "width 2s",
           }}
         >
-          <Team team={game.teams[0].name} players={returnTeamMates(0)} />
+          <Team team={game.teams[0].name} players={returnTeamMates(0)} showAvatars={showAvatars} />
           <RoomCode code={game.room} />
-          <Team team={game.teams[1].name} players={returnTeamMates(1)} />
+          <Team team={game.teams[1].name} players={returnTeamMates(1)} showAvatars={showAvatars} />
         </div>
       )}
     </div>

@@ -1,4 +1,6 @@
-import { Game } from "@/types/game";
+import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
+import { avatarsEnabled } from "@/lib/avatars";
+import { Avatar, Game } from "@/types/game";
 import { useTranslation } from "react-i18next";
 
 interface BuzzerTableProps {
@@ -9,6 +11,7 @@ export default function BuzzerTable({ game }: BuzzerTableProps) {
   const { t } = useTranslation();
 
   if (!game?.buzzed) return null;
+  const showAvatars = avatarsEnabled(game);
 
   return (
     <table className="w-full">
@@ -25,6 +28,7 @@ export default function BuzzerTable({ game }: BuzzerTableProps) {
           game.buzzed.map((buzz, index) => {
             let playerName = t("User not found");
             let teamName = t("Team not found");
+            let avatar: Avatar | null | undefined = null;
             if (buzz.id) {
               // Buzz from a player
               const player = game.registeredPlayers[buzz.id];
@@ -37,6 +41,7 @@ export default function BuzzerTable({ game }: BuzzerTableProps) {
                 }
               }
               playerName = player?.name;
+              avatar = player?.avatar;
             } else if ("team" in buzz) {
               // Buzz from buzzers page instead of player
               const team = game.teams[buzz.team];
@@ -56,8 +61,11 @@ export default function BuzzerTable({ game }: BuzzerTableProps) {
                   {teamName}
                 </td>
 
-                <td id={`playerBuzzed${index}NameText`} className="text-left text-foreground">
-                  {playerName}
+                <td className="text-left text-foreground">
+                  <div className="flex flex-row items-center gap-2">
+                    {showAvatars && <PlayerAvatar avatar={avatar} size={28} />}
+                    <span id={`playerBuzzed${index}NameText`}>{playerName}</span>
+                  </div>
                 </td>
 
                 <td id={`playerBuzzer${index}BuzzerTimeText`} className="text-left text-foreground">

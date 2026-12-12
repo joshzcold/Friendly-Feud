@@ -1,5 +1,7 @@
+import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
+import { avatarsEnabled } from "@/lib/avatars";
 import { getTeamDisplayName } from "@/lib/utils";
-import { Game } from "@/src/types/game";
+import { Avatar, Game } from "@/src/types/game";
 import { Eye, EyeOff, UserX } from "lucide-react";
 import { Dispatch, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
@@ -92,6 +94,7 @@ function TeamSection({ team, teamNumber, game, setGame, ws, room }: TeamSectionP
           key={`teamSection-player-${player.id}`}
           className="flex flex-row items-center gap-2 rounded-lg bg-secondary-300 py-1 pl-2 pr-1"
         >
+          {avatarsEnabled(game) && <PlayerAvatar avatar={player.avatar} size={28} />}
           <p className="min-w-0 grow truncate font-semibold text-foreground" title={player.name}>
             {player.name}
           </p>
@@ -121,6 +124,7 @@ interface Player {
   id: string;
   name: string;
   hidden: boolean;
+  avatar?: Avatar | null;
 }
 
 export default function Players({ game, setGame, ws, room }: PlayersProps) {
@@ -128,12 +132,12 @@ export default function Players({ game, setGame, ws, room }: PlayersProps) {
   const teams: Player[][] = [[], []];
   Object.entries(game.registeredPlayers || []).forEach(([id, player]) => {
     if ("team" in player && player.team !== null) {
-      teams[player.team]?.push({ id, name: player.name, hidden: player.hidden });
+      teams[player.team]?.push({ id, name: player.name, hidden: player.hidden, avatar: player.avatar });
     }
   });
 
   return (
-    <div className="flex flex-col gap-3">
+    <div id="playersList" className="flex flex-col gap-3">
       {[0, 1].map((teamIndex) => (
         <div key={`players-team-${teamIndex}`} className="flex flex-col gap-1">
           <p className="flex flex-row items-center justify-between text-sm font-bold uppercase text-foreground opacity-80">

@@ -1,3 +1,4 @@
+import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
 import { BuzzedState } from "@/types/game";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -82,6 +83,7 @@ export default function BuzzerPopup({ buzzed }: BuzzerPopupProps) {
         <div className="flex flex-col items-center p-12">
           <div className="text-4xl font-bold">{t("First Buzzer")}</div>
           <hr className="my-2 w-full border-t-2 border-warning-500" />
+          {buzzed.avatar && <PlayerAvatar id="buzzerPopupAvatar" avatar={buzzed.avatar} size={120} className="my-4" />}
           <div className="w-full text-center text-4xl font-bold">
             {buzzed.name && <span>{buzzed.name}</span>}
             {buzzed.name && "team_name" in buzzed && <span> | </span>}
