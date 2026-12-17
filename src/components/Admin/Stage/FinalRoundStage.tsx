@@ -38,15 +38,17 @@ export default function FinalRoundStage({
             <h2 id="finalRoundNumberText" className="text-3xl font-bold text-foreground">
               {finalTitle} {t("number", { count: game.is_final_second ? 2 : 1 })}
             </h2>
-            <MultiplierControl
-              inputId="finalRoundMultiplierInput"
-              value={getFinalRoundMultiplier(game)}
-              onChange={(value) =>
-                updateGame((g) => {
-                  g.final_round_multiply = value;
-                })
-              }
-            />
+            {game.settings.final_round_teams && (
+              <MultiplierControl
+                inputId="finalRoundMultiplierInput"
+                value={getFinalRoundMultiplier(game)}
+                onChange={(value) =>
+                  updateGame((g) => {
+                    g.final_round_multiply = value;
+                  })
+                }
+              />
+            )}
           </div>
           <div className="flex flex-row flex-wrap gap-2">
             {!game.is_final_second ? (
