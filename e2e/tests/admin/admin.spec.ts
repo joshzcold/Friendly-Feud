@@ -106,7 +106,8 @@ test("team vs team final round gives each player's points to their own team", as
   const giveTeam0 = page.locator("#finalRoundTeam0GivePointsButton");
   await giveTeam0.click();
   await expect(giveTeam0).toBeDisabled();
-  await expect(page.locator("#finalRoundTeam1GivePointsButton")).toBeEnabled();
+  // Player 2 has not been given points yet (the button is disabled only because they have 0 points).
+  await expect(page.locator("#finalRoundTeam1GivePointsButton")).toHaveText("Give 0 points");
 
   await adminPage.startRoundOneButton.click();
   await expect(page.locator("#adminTeam0Score")).toHaveText(points);
