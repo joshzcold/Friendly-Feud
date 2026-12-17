@@ -113,6 +113,70 @@ test("team vs team final round gives each player's points to their own team", as
   await expect(page.locator("#adminTeam1Score")).toHaveText("0");
 });
 
+test("team vs team final round can swap which team each player plays for", async () => {
+  const spectator = await s.addPlayer(PlayerType.SPECTATOR);
+  const gamePage = new GamePage(spectator.page);
+  const page = adminPage.page;
+
+  await adminPage.gameSelector.selectOption({ index: 1 });
+  await adminPage.openSettings();
+  await page.locator("#finalRoundTeamsInput").check();
+  await page.locator("#closeSettingsButton").click();
+  await adminPage.finalRound.button.click();
+
+  await expect(page.locator("#finalRoundTeam0TitleText")).toContainText("Alpha");
+  await page.locator("#finalRoundSwapTeamsButton").click();
+  await expect(page.locator("#finalRoundTeam0TitleText")).toContainText("Bravo");
+  await expect(page.locator("#finalRoundTeam1TitleText")).toContainText("Alpha");
+  await expect(spectator.page.locator("#finalRoundTeam0NameText")).toContainText("Bravo");
+
+  // Player 1 now scores for the second team.
+  await adminPage.finalRound.answers[0].input.fill("Answer One");
+  await adminPage.finalRound.answers[0].selector.selectOption({ index: 1 });
+  await adminPage.finalRound.answers[0].reveal.click();
+  await adminPage.finalRound.answers[0].submit.click();
+  await expect(gamePage.finalRound.points[0][0]).toBeVisible();
+  const points = (await gamePage.finalRound.points[0][0].textContent())!.trim();
+
+  await expect(page.locator("#finalRoundTeam1GivePointsButton")).toBeDisabled(); // player 2 has no points yet
+  await page.locator("#finalRoundTeam0GivePointsButton").click();
+  await expect(page.locator("#finalRoundSwapTeamsButton")).toBeDisabled();
+
+  await adminPage.startRoundOneButton.click();
+  await expect(page.locator("#adminTeam0Score")).toHaveText("0");
+  await expect(page.locator("#adminTeam1Score")).toHaveText(points);
+});
+
+test("final round multiplier multiplies the final round totals", async () => {
+  const spectator = await s.addPlayer(PlayerType.SPECTATOR);
+  const gamePage = new GamePage(spectator.page);
+  const page = adminPage.page;
+
+  await adminPage.gameSelector.selectOption({ index: 1 });
+  await adminPage.openSettings();
+  await page.locator("#finalRoundTeamsInput").check();
+  await page.locator("#closeSettingsButton").click();
+  await adminPage.finalRound.button.click();
+
+  await page.locator("#finalRoundMultiplierInput").fill("2");
+  await expect(spectator.page.locator("#finalRoundMultiplyText")).toHaveText("x2");
+
+  await adminPage.finalRound.answers[0].input.fill("Answer One");
+  await adminPage.finalRound.answers[0].selector.selectOption({ index: 1 });
+  await adminPage.finalRound.answers[0].reveal.click();
+  await adminPage.finalRound.answers[0].submit.click();
+  await expect(gamePage.finalRound.points[0][0]).toBeVisible();
+  const points = parseInt((await gamePage.finalRound.points[0][0].textContent())!.trim());
+
+  // The answer itself shows its normal points; the totals are doubled.
+  await expect(spectator.page.locator("#finalRoundTeam0TotalPointsText")).toHaveText(String(points * 2));
+  await expect(page.locator("#finalRoundTeam0TotalText")).toHaveText(String(points * 2));
+
+  await page.locator("#finalRoundTeam0GivePointsButton").click();
+  await adminPage.startRoundOneButton.click();
+  await expect(page.locator("#adminTeam0Score")).toHaveText(String(points * 2));
+});
+
 test("can hide game board from player", async () => {
   const player1 = await s.addPlayer();
   const buzzerPage1 = new BuzzerPage(player1.page);

@@ -11,6 +11,7 @@ func mergeGame(game *game, newData *game) {
 	game.Rounds = newData.Rounds
 	game.FinalRound = newData.FinalRound
 	game.FinalRound2 = newData.FinalRound2
+	game.FinalMultiply = newData.FinalMultiply
 	game.HideFirstRound = newData.HideFirstRound
 	game.IsFinalRound = newData.IsFinalRound
 	game.IsFinalSecond = newData.IsFinalSecond

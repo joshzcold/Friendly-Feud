@@ -39,6 +39,7 @@ type settings struct {
 	HideJoinInfo         bool   `json:"hide_join_info"`
 	AvatarsEnabled       bool   `json:"avatars_enabled"`
 	FinalRoundTeams      bool   `json:"final_round_teams"`
+	FinalRoundTeamsSwap  bool   `json:"final_round_teams_swapped"`
 }
 
 type team struct {
@@ -86,6 +87,7 @@ type game struct {
 	FinalRound        []finalRound                 `json:"final_round"`
 	FinalRound2       []finalRound                 `json:"final_round_2"`
 	FinalRoundTimers  []int                        `json:"final_round_timers"`
+	FinalMultiply     int                          `json:"final_round_multiply"`
 	Tick              int64                        `json:"tick"`
 	RoundStartTime    int64                        `json:"round_start_time"`
 }
@@ -135,6 +137,7 @@ func NewGame(roomCode string) room {
 			IsFinalSecond:  false,
 			HideFirstRound: false,
 			Round:          0,
+			FinalMultiply:  1,
 			Tick:           time.Now().UTC().UnixMilli(),
 			RoundStartTime: time.Now().UTC().UnixMilli(),
 		},

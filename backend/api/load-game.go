@@ -46,6 +46,7 @@ func LoadGame(client *Client, event *Event) GameError {
 	room.Game.FinalRound = loadedGame.FinalRound
 	room.Game.FinalRound2 = loadedGame.FinalRound
 	room.Game.FinalRoundTimers = loadedGame.FinalRoundTimers
+	room.Game.FinalMultiply = 1
 	room.Game.Rounds = loadedGame.Rounds
 
 	err = addGameKeys(room.Game)

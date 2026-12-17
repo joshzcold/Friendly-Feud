@@ -1,4 +1,4 @@
-import { getTeamDisplayName } from "@/lib/utils";
+import { getFinalRoundMultiplier, getFinalRoundPoints, getFinalRoundTeam, getTeamDisplayName } from "@/lib/utils";
 import { FinalRound, Game } from "@/types/game";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,7 +62,8 @@ interface FinalPageProps {
 export default function FinalPage({ game, timer }: FinalPageProps) {
   const { t } = useTranslation();
   const hasConfettiRef = useRef(false);
-  const sumPoints = (rounds: FinalRound[]) => rounds.reduce((sum, round) => sum + round.points, 0);
+  const sumPoints = (rounds: FinalRound[]) => getFinalRoundPoints(game, rounds);
+  const multiply = getFinalRoundMultiplier(game);
   const total = sumPoints(game.final_round) + sumPoints(game.final_round_2);
   const showFirstRound = !game.hide_first_round;
   const teamMode = game.settings.final_round_teams;
@@ -131,6 +132,14 @@ export default function FinalPage({ game, timer }: FinalPageProps) {
           <p id="finalRoundTitle" className="text-4xl font-bold uppercase text-white">
             {game.settings.final_round_title || t("Fast Money")}
           </p>
+          {multiply > 1 && (
+            <span
+              id="finalRoundMultiplyText"
+              className="ml-3 rounded bg-yellow-500 px-2 py-0.5 text-2xl font-bold text-black shadow"
+            >
+              x{t("number", { count: multiply })}
+            </span>
+          )}
         </div>
       </div>
 
@@ -157,20 +166,24 @@ export default function FinalPage({ game, timer }: FinalPageProps) {
         </div>
         {teamMode ? (
           <div className="mt-6 grid w-full gap-4 lg:grid-cols-2">
-            {teamTotals.map((teamTotal, team) => (
+            {teamTotals.map((teamTotal, player) => (
               <div
-                key={`final-team-total-${team}`}
+                key={`final-team-total-${player}`}
                 className="flex h-14 min-w-0 items-center justify-between gap-3 rounded-lg border-2 bg-black px-5 py-2 text-white"
               >
                 <p
-                  id={`finalRoundTeam${team}NameText`}
+                  id={`finalRoundTeam${player}NameText`}
                   className="truncate text-3xl font-bold uppercase"
                   style={{ textShadow: TEXT_SHADOW }}
                 >
-                  {getTeamDisplayName(game.teams[team]?.name ?? "", team, t)}
+                  {getTeamDisplayName(
+                    game.teams[getFinalRoundTeam(game, player)]?.name ?? "",
+                    getFinalRoundTeam(game, player),
+                    t
+                  )}
                 </p>
                 <p
-                  id={`finalRoundTeam${team}TotalPointsText`}
+                  id={`finalRoundTeam${player}TotalPointsText`}
                   className="text-4xl font-bold"
                   style={{ textShadow: TEXT_SHADOW }}
                 >

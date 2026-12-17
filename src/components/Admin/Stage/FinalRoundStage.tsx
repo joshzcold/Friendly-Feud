@@ -1,6 +1,8 @@
 import ControlButton from "@/components/Admin/ControlButton";
 import FinalRoundButtonControls from "@/components/Admin/GameDisplay/FinalRoundButtonControls";
+import MultiplierControl from "@/components/Admin/MultiplierControl";
 import { AdminControls } from "@/components/Admin/types";
+import { getFinalRoundMultiplier } from "@/lib/utils";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -32,9 +34,20 @@ export default function FinalRoundStage({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 rounded-2xl bg-secondary-300 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-2">
-          <h2 id="finalRoundNumberText" className="text-3xl font-bold text-foreground">
-            {finalTitle} {t("number", { count: game.is_final_second ? 2 : 1 })}
-          </h2>
+          <div className="flex flex-row flex-wrap items-center gap-3">
+            <h2 id="finalRoundNumberText" className="text-3xl font-bold text-foreground">
+              {finalTitle} {t("number", { count: game.is_final_second ? 2 : 1 })}
+            </h2>
+            <MultiplierControl
+              inputId="finalRoundMultiplierInput"
+              value={getFinalRoundMultiplier(game)}
+              onChange={(value) =>
+                updateGame((g) => {
+                  g.final_round_multiply = value;
+                })
+              }
+            />
+          </div>
           <div className="flex flex-row flex-wrap gap-2">
             {!game.is_final_second ? (
               <ControlButton
