@@ -1,3 +1,5 @@
+import FitText from "@/components/FitText";
+import ScoreMonitor from "@/components/ScoreMonitor";
 import { getFinalRoundMultiplier, getFinalRoundPoints, getFinalRoundTeam, getTeamDisplayName } from "@/lib/utils";
 import { FinalRound, Game } from "@/types/game";
 import { useEffect, useRef } from "react";
@@ -52,6 +54,28 @@ function Answers({ round, finalRoundNumber }: AnswersProps) {
       </div>
     </div>
   ));
+}
+
+interface FinalRoundTeamScoreProps {
+  game: Game;
+  /** Final round player (0 or 1). Shows the score of the team that player plays for. */
+  player: number;
+}
+
+/** Team vs team: a team's overall game score, shown beside the final round board. */
+export function FinalRoundTeamScore({ game, player }: FinalRoundTeamScoreProps) {
+  const team = getFinalRoundTeam(game, player);
+  return (
+    <div className="font-oswald flex w-full min-w-0 flex-col items-center">
+      <ScoreMonitor points={game.teams[team]?.points ?? 0} id={`finalRoundTeamScore${player}`} className="w-full" />
+      <FitText
+        text={game.teams[team]?.name ?? ""}
+        fontSize={32}
+        id={`finalRoundTeamScore${player}Name`}
+        className="my-2 h-8 w-full text-center font-bold uppercase text-foreground"
+      />
+    </div>
+  );
 }
 
 interface FinalPageProps {
