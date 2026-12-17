@@ -1,3 +1,4 @@
+import { getTeamDisplayName } from "@/lib/utils";
 import { FinalRound, Game } from "@/types/game";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,9 +62,13 @@ interface FinalPageProps {
 export default function FinalPage({ game, timer }: FinalPageProps) {
   const { t } = useTranslation();
   const hasConfettiRef = useRef(false);
-  const total = [...game.final_round, ...game.final_round_2].reduce((sum, round) => sum + round.points, 0);
+  const sumPoints = (rounds: FinalRound[]) => rounds.reduce((sum, round) => sum + round.points, 0);
+  const total = sumPoints(game.final_round) + sumPoints(game.final_round_2);
   const showFirstRound = !game.hide_first_round;
-  const showWin = total >= 200;
+  const teamMode = game.settings.final_round_teams;
+  // Team vs team: each player scores for their own team, so there is no shared 200 point goal.
+  const teamTotals = [showFirstRound ? sumPoints(game.final_round) : 0, sumPoints(game.final_round_2)];
+  const showWin = !teamMode && total >= 200;
 
   const emptyFinalRound: FinalRound = {
     answers: [],
@@ -129,7 +134,12 @@ export default function FinalPage({ game, timer }: FinalPageProps) {
         </div>
       </div>
 
-      <div className="relative w-full max-w-[1060px] overflow-hidden rounded-2xl bg-blue-900 px-5 pb-6 pt-8">
+      <div
+        className={`relative w-full max-w-[1060px] overflow-hidden rounded-2xl bg-blue-900 px-5 pt-8 ${
+          // Leave room for the timer, which overlaps the bottom of the board.
+          teamMode ? "pb-16" : "pb-6"
+        }`}
+      >
         <div className={`grid gap-4 lg:grid-cols-2`}>
           {showFirstRound ? (
             <div className="grid min-w-0 gap-3 lg:grid-flow-row">
@@ -145,17 +155,43 @@ export default function FinalPage({ game, timer }: FinalPageProps) {
             <Answers finalRoundNumber={2} round={game.final_round_2} />
           </div>
         </div>
-        <div className="mt-6 w-full max-w-[1060px] items-center">
-          <div className="flex h-14 w-56 items-center justify-center justify-self-end rounded-lg border-2 bg-black px-5 py-2 text-white">
-            <p
-              id="finalRoundTotalPointsText"
-              className="text-4xl font-bold uppercase"
-              style={{ textShadow: TEXT_SHADOW }}
-            >
-              {t("total")} {t("number", { count: total })}
-            </p>
+        {teamMode ? (
+          <div className="mt-6 grid w-full gap-4 lg:grid-cols-2">
+            {teamTotals.map((teamTotal, team) => (
+              <div
+                key={`final-team-total-${team}`}
+                className="flex h-14 min-w-0 items-center justify-between gap-3 rounded-lg border-2 bg-black px-5 py-2 text-white"
+              >
+                <p
+                  id={`finalRoundTeam${team}NameText`}
+                  className="truncate text-3xl font-bold uppercase"
+                  style={{ textShadow: TEXT_SHADOW }}
+                >
+                  {getTeamDisplayName(game.teams[team]?.name ?? "", team, t)}
+                </p>
+                <p
+                  id={`finalRoundTeam${team}TotalPointsText`}
+                  className="text-4xl font-bold"
+                  style={{ textShadow: TEXT_SHADOW }}
+                >
+                  {t("number", { count: teamTotal })}
+                </p>
+              </div>
+            ))}
           </div>
-        </div>
+        ) : (
+          <div className="mt-6 w-full max-w-[1060px] items-center">
+            <div className="flex h-14 w-56 items-center justify-center justify-self-end rounded-lg border-2 bg-black px-5 py-2 text-white">
+              <p
+                id="finalRoundTotalPointsText"
+                className="text-4xl font-bold uppercase"
+                style={{ textShadow: TEXT_SHADOW }}
+              >
+                {t("total")} {t("number", { count: total })}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* TIMER */}

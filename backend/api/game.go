@@ -38,6 +38,7 @@ type settings struct {
 	FirstBuzzerSoundOnly bool   `json:"first_buzzer_sound_only"`
 	HideJoinInfo         bool   `json:"hide_join_info"`
 	AvatarsEnabled       bool   `json:"avatars_enabled"`
+	FinalRoundTeams      bool   `json:"final_round_teams"`
 }
 
 type team struct {

@@ -115,6 +115,8 @@ export interface Settings {
   first_buzzer_sound_only: boolean;
   hide_join_info: boolean;
   avatars_enabled: boolean;
+  // Final round: each player plays for their own team instead of playing to 200 together.
+  final_round_teams: boolean;
 }
 
 export interface SettingsTheme {

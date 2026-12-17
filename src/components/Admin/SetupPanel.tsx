@@ -127,7 +127,18 @@ export default function SetupPanel({
         </Panel>
 
         <Panel title={t("Final Round")} icon={<Trophy size={20} />} className={sectionClass}>
-          <FinalRoundTitleChanger game={game} setGame={setGame} send={send} />
+          <div className="flex flex-col gap-3">
+            <FinalRoundTitleChanger game={game} setGame={setGame} send={send} />
+            <SettingsCheckbox
+              game={game}
+              setGame={setGame}
+              send={send}
+              label="Team vs team"
+              tooltip="Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together."
+              settingKey="final_round_teams"
+              id="finalRoundTeamsInput"
+            />
+          </div>
         </Panel>
 
         <Panel title={t("Buzzer tablet")} icon={<Tablet size={20} />} className={sectionClass}>

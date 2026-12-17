@@ -259,7 +259,7 @@ export default function FinalRoundButtonControls({ game, send, setGame }: FinalR
           </div>
         ))}
       </div>
-      <FinalRoundPointTotals game={game} />
+      <FinalRoundPointTotals game={game} setGame={setGame} send={send} />
     </div>
   );
 }

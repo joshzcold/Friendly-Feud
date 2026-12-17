@@ -241,6 +241,8 @@
   "Fun": "Fun",
   "Previous": "Previous",
   "Next": "Next",
+  "Team vs team": "Team vs team",
+  "Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together.": "Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together.",
   "errors": {
     "room_not_found": "Room not found",
     "host_quit": "Host quit the game",

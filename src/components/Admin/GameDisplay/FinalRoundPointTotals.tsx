@@ -1,5 +1,8 @@
-import { FinalRound, Game } from "@/src/types/game";
-import { Trophy } from "lucide-react";
+import ControlButton from "@/components/Admin/ControlButton";
+import { getTeamDisplayName } from "@/lib/utils";
+import { FinalRound, Game, WSEvent } from "@/src/types/game";
+import { Check, Plus, Trophy } from "lucide-react";
+import { Dispatch, SetStateAction, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const WIN_POINTS = 200;
@@ -7,10 +10,71 @@ const calculateTotalPoints = (rounds: FinalRound[]) => rounds.reduce((total, rou
 
 interface FinalRoundPointTotalsProps {
   game: Game;
+  setGame: Dispatch<SetStateAction<Game | null>>;
+  send: (data: WSEvent) => void;
 }
 
-export default function FinalRoundPointTotals({ game }: FinalRoundPointTotalsProps) {
+/**
+ * Team vs team: player 1 plays for the first team and player 2 for the second.
+ * Each player's total is given to their team's score instead of playing to 200 together.
+ */
+function TeamTotals({ game, setGame, send }: FinalRoundPointTotalsProps) {
   const { t } = useTranslation();
+  const [pointsGiven, setPointsGiven] = useState([false, false]);
+  const totals = [calculateTotalPoints(game.final_round ?? []), calculateTotalPoints(game.final_round_2 ?? [])];
+  const activePlace = game.is_final_second ? 1 : 0;
+
+  function givePoints(team: number) {
+    const teams = game.teams.map((teamData, i) =>
+      i === team ? { ...teamData, points: teamData.points + totals[team] } : teamData
+    );
+    const next = { ...game, teams };
+    setGame(next);
+    send({ action: "data", data: next });
+    setPointsGiven((given) => given.map((g, i) => (i === team ? true : g)));
+  }
+
+  return (
+    <div className="flex flex-row flex-wrap items-center gap-3 border-t-2 border-blue-700 pt-3 font-sans">
+      {totals.map((total, team) => (
+        <div
+          key={`final-team-total-${team}`}
+          className={`flex flex-row flex-wrap items-center gap-3 rounded-lg px-3 py-2 text-white ${
+            team === activePlace ? "bg-blue-700" : "bg-blue-950"
+          }`}
+        >
+          <div className="flex flex-col">
+            <span id={`finalRoundTeam${team}TitleText`} className="text-xs font-semibold uppercase">
+              {t("player")} {t("number", { count: team + 1 })} ·{" "}
+              {getTeamDisplayName(game.teams[team]?.name ?? "", team, t)}
+            </span>
+            <span id={`finalRoundTeam${team}TotalText`} className="text-2xl font-bold">
+              {t("number", { count: total })}
+            </span>
+          </div>
+          <ControlButton
+            id={`finalRoundTeam${team}GivePointsButton`}
+            variant="success"
+            size="sm"
+            disabled={pointsGiven[team]}
+            icon={pointsGiven[team] ? <Check size={16} /> : <Plus size={16} />}
+            onClick={() => givePoints(team)}
+          >
+            {pointsGiven[team] ? t("Points given") : t("Give {{count}} points", { count: total })}
+          </ControlButton>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function FinalRoundPointTotals({ game, setGame, send }: FinalRoundPointTotalsProps) {
+  const { t } = useTranslation();
+
+  if (game.settings.final_round_teams) {
+    return <TeamTotals game={game} setGame={setGame} send={send} />;
+  }
+
   const roundOneTotal = calculateTotalPoints(game.final_round ?? []);
   const roundTwoTotal = calculateTotalPoints(game.final_round_2 ?? []);
   const total = roundOneTotal + roundTwoTotal;

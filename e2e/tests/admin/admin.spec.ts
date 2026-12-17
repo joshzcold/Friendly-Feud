@@ -79,6 +79,40 @@ test("can select final round answers", async () => {
   }).toPass({ timeout: 5000 });
 });
 
+test("team vs team final round gives each player's points to their own team", async () => {
+  const spectator = await s.addPlayer(PlayerType.SPECTATOR);
+  const gamePage = new GamePage(spectator.page);
+  const page = adminPage.page;
+
+  await adminPage.gameSelector.selectOption({ index: 1 });
+  await adminPage.openSettings();
+  await page.locator("#finalRoundTeamsInput").check();
+  await page.locator("#closeSettingsButton").click();
+  await adminPage.finalRound.button.click();
+
+  // Player 1 scores for the first team.
+  await adminPage.finalRound.answers[0].input.fill("Answer One");
+  await adminPage.finalRound.answers[0].selector.selectOption({ index: 1 });
+  await adminPage.finalRound.answers[0].reveal.click();
+  await adminPage.finalRound.answers[0].submit.click();
+  await expect(gamePage.finalRound.points[0][0]).toBeVisible();
+  const points = (await gamePage.finalRound.points[0][0].textContent())!.trim();
+
+  // The TV shows a total per team and no shared win.
+  await expect(spectator.page.locator("#finalRoundTeam0TotalPointsText")).toHaveText(points);
+  await expect(spectator.page.locator("#finalRoundTeam1TotalPointsText")).toHaveText("0");
+  await expect(spectator.page.locator("#finalRoundTotalPointsText")).toHaveCount(0);
+
+  const giveTeam0 = page.locator("#finalRoundTeam0GivePointsButton");
+  await giveTeam0.click();
+  await expect(giveTeam0).toBeDisabled();
+  await expect(page.locator("#finalRoundTeam1GivePointsButton")).toBeEnabled();
+
+  await adminPage.startRoundOneButton.click();
+  await expect(page.locator("#adminTeam0Score")).toHaveText(points);
+  await expect(page.locator("#adminTeam1Score")).toHaveText("0");
+});
+
 test("can hide game board from player", async () => {
   const player1 = await s.addPlayer();
   const buzzerPage1 = new BuzzerPage(player1.page);
