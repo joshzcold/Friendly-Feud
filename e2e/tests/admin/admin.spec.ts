@@ -26,7 +26,7 @@ test("has correct room code", async ({ baseURL }) => {
 test("can join game", async () => {
   const player = await s.addPlayer();
   const buzzerPagePlayer = new BuzzerPage(player.page);
-  expect(buzzerPagePlayer.titleLogoImg).toBeVisible();
+  await expect(buzzerPagePlayer.titleLogoImg).toBeVisible();
   expect(await buzzerPagePlayer.waitingForHostText.innerText()).toEqual("Waiting for host to start");
 });
 
