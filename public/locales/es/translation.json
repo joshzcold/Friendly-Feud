@@ -245,6 +245,7 @@
   "Team vs team": "Equipo contra equipo",
   "Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together.": "El jugador 1 juega para el primer equipo y el jugador 2 para el segundo. Los puntos de cada jugador van a su propio equipo en lugar de sumar juntos hasta 200.",
   "Swap teams": "Intercambiar equipos",
+  "Other Team's Answer": "Respuesta del otro equipo",
   "errors": {
     "room_not_found": "Sala no encontrada",
     "host_quit": "El anfitrión abandonó el juego",

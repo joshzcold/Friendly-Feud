@@ -244,6 +244,7 @@
   "Team vs team": "Tiim tiimi vastu",
   "Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together.": "Mängija 1 mängib esimese tiimi eest ja mängija 2 teise tiimi eest. Iga mängija punktid lähevad tema enda tiimile, selle asemel et koos 200 punkti poole mängida.",
   "Swap teams": "Vaheta tiimid",
+  "Other Team's Answer": "Teise tiimi vastus",
   "errors": {
     "room_not_found": "Mängu ei leitud",
     "host_quit": "Mängu juht lahkus mängust",

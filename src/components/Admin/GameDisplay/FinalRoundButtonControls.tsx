@@ -80,7 +80,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
         {partner && (
           <span className="flex flex-row items-center gap-2">
             <span className="opacity-80">
-              {t("Partner's Answer")}: <b className="uppercase">{partner.input || `(${t("No Answer")})`}</b>
+              {game.settings.final_round_teams ? t("Other Team's Answer") : t("Partner's Answer")}:{" "}
+              <b className="uppercase">{partner.input || `(${t("No Answer")})`}</b>
             </span>
             {partner.input && (
               <button
