@@ -180,6 +180,11 @@ test("final round multiplier multiplies the final round totals", async () => {
   await expect(page.locator("#finalRoundTeam0TotalText")).toHaveText(String(points * 2));
 
   await page.locator("#finalRoundTeam0GivePointsButton").click();
+  // The multiplier and player 1's scoring are locked, so the totals keep matching the team score.
+  await expect(page.locator("#finalRoundMultiplierInput")).toBeDisabled();
+  await expect(adminPage.finalRound.answers[0].selector).toBeDisabled();
+  await expect(adminPage.finalRound.answers[0].submit).toBeDisabled();
+
   await adminPage.startRoundOneButton.click();
   await expect(page.locator("#adminTeam0Score")).toHaveText(String(points * 2));
 });

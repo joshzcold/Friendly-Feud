@@ -2,7 +2,14 @@ import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-function MultiplierInput({ id, value, onCommit }: { id: string; value: number; onCommit: (value: number) => void }) {
+interface MultiplierInputProps {
+  id: string;
+  value: number;
+  disabled: boolean;
+  onCommit: (value: number) => void;
+}
+
+function MultiplierInput({ id, value, disabled, onCommit }: MultiplierInputProps) {
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
@@ -10,7 +17,8 @@ function MultiplierInput({ id, value, onCommit }: { id: string; value: number; o
       type="number"
       id={id}
       min="1"
-      className="w-14 rounded-lg border-2 border-secondary-700 bg-secondary-200 p-1 text-center text-lg font-bold text-foreground"
+      disabled={disabled}
+      className="w-14 rounded-lg border-2 border-secondary-700 bg-secondary-200 p-1 text-center text-lg font-bold text-foreground disabled:opacity-50"
       value={draft ?? value}
       onChange={(e) => {
         setDraft(e.target.value);
@@ -27,10 +35,11 @@ interface MultiplierControlProps {
   inputId: string;
   value: number;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }
 
 /** "Points multiplier  -  x [n]  +" box used by the rounds and the final round. */
-export default function MultiplierControl({ inputId, value, onChange }: MultiplierControlProps) {
+export default function MultiplierControl({ inputId, value, onChange, disabled = false }: MultiplierControlProps) {
   const { t } = useTranslation();
 
   function commit(next: number) {
@@ -46,17 +55,18 @@ export default function MultiplierControl({ inputId, value, onChange }: Multipli
         type="button"
         aria-label={t("Decrease multiplier")}
         className="rounded-lg p-1 text-foreground hover:bg-secondary-500 disabled:opacity-30"
-        disabled={value <= 1}
+        disabled={disabled || value <= 1}
         onClick={() => commit(value - 1)}
       >
         <Minus size={18} />
       </button>
       <span className="text-lg font-bold text-foreground">x</span>
-      <MultiplierInput id={inputId} value={value} onCommit={commit} />
+      <MultiplierInput id={inputId} value={value} disabled={disabled} onCommit={commit} />
       <button
         type="button"
         aria-label={t("Increase multiplier")}
-        className="rounded-lg p-1 text-foreground hover:bg-secondary-500"
+        className="rounded-lg p-1 text-foreground hover:bg-secondary-500 disabled:opacity-30"
+        disabled={disabled}
         onClick={() => commit(value + 1)}
       >
         <Plus size={18} />

@@ -2,7 +2,7 @@ import ControlButton from "@/components/Admin/ControlButton";
 import FinalRoundButtonControls from "@/components/Admin/GameDisplay/FinalRoundButtonControls";
 import MultiplierControl from "@/components/Admin/MultiplierControl";
 import { AdminControls } from "@/components/Admin/types";
-import { getFinalRoundMultiplier } from "@/lib/utils";
+import { anyFinalRoundPointsGiven, getFinalRoundMultiplier } from "@/lib/utils";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -42,6 +42,8 @@ export default function FinalRoundStage({
               <MultiplierControl
                 inputId="finalRoundMultiplierInput"
                 value={getFinalRoundMultiplier(game)}
+                // Changing it after points were given would make the totals differ from the team scores.
+                disabled={anyFinalRoundPointsGiven(game)}
                 onChange={(value) =>
                   updateGame((g) => {
                     g.final_round_multiply = value;
