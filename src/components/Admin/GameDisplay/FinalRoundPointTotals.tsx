@@ -1,8 +1,14 @@
 import ControlButton from "@/components/Admin/ControlButton";
-import { getFinalRoundPoints, getFinalRoundTeam, getTeamDisplayName } from "@/lib/utils";
+import {
+  anyFinalRoundPointsGiven,
+  getFinalRoundPoints,
+  getFinalRoundTeam,
+  getTeamDisplayName,
+  isFinalRoundPointsGiven,
+} from "@/lib/utils";
 import { Game, WSEvent } from "@/src/types/game";
 import { ArrowLeftRight, Check, Plus, Trophy } from "lucide-react";
-import { Dispatch, SetStateAction, useState } from "react";
+import { Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 
 const WIN_POINTS = 200;
@@ -19,7 +25,8 @@ interface FinalRoundPointTotalsProps {
  */
 function TeamTotals({ game, setGame, send }: FinalRoundPointTotalsProps) {
   const { t } = useTranslation();
-  const [pointsGiven, setPointsGiven] = useState([false, false]);
+  // Kept in game state so the server remembers it when the admin page reloads.
+  const pointsGiven = [isFinalRoundPointsGiven(game, 0), isFinalRoundPointsGiven(game, 1)];
   const totals = [
     getFinalRoundPoints(game, game.final_round ?? []),
     getFinalRoundPoints(game, game.final_round_2 ?? []),
@@ -32,12 +39,13 @@ function TeamTotals({ game, setGame, send }: FinalRoundPointTotalsProps) {
   }
 
   function givePoints(player: number) {
+    if (pointsGiven[player]) return;
     const team = getFinalRoundTeam(game, player);
     const teams = game.teams.map((teamData, i) =>
       i === team ? { ...teamData, points: teamData.points + totals[player] } : teamData
     );
-    commit({ ...game, teams });
-    setPointsGiven((given) => given.map((g, i) => (i === player ? true : g)));
+    const final_round_points_given = pointsGiven.map((given, i) => given || i === player);
+    commit({ ...game, teams, final_round_points_given });
   }
 
   function swapTeams() {
@@ -84,7 +92,7 @@ function TeamTotals({ game, setGame, send }: FinalRoundPointTotalsProps) {
         id="finalRoundSwapTeamsButton"
         size="sm"
         // Swapping after points were given would split one player's points across teams.
-        disabled={pointsGiven.some(Boolean)}
+        disabled={anyFinalRoundPointsGiven(game)}
         icon={<ArrowLeftRight size={16} />}
         onClick={swapTeams}
       >

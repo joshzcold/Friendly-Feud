@@ -191,6 +191,9 @@ export interface Game {
   final_round_timers: number[];
   // Points multiplier for the final round totals. Missing in rooms saved before it existed.
   final_round_multiply?: number;
+  // Team vs team: whether each final round player's points were already given to their team.
+  // Missing in rooms saved before it existed.
+  final_round_points_given?: boolean[];
 
   // Timing properties
   tick: number;

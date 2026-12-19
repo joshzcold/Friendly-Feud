@@ -8,6 +8,16 @@ export function getFinalRoundTeam(game: Game, player: number): number {
   return game.settings.final_round_teams_swapped ? 1 - player : player;
 }
 
+/** In a team vs team final round, whether a player's (0 or 1) points were already given to their team. */
+export function isFinalRoundPointsGiven(game: Game, player: number): boolean {
+  return game.final_round_points_given?.[player] === true;
+}
+
+/** Whether any final round player's points were already given to their team. */
+export function anyFinalRoundPointsGiven(game: Game): boolean {
+  return [0, 1].some((player) => isFinalRoundPointsGiven(game, player));
+}
+
 /**
  * The final round points multiplier. It only applies in team vs team mode, so the normal
  * final round still plays to 200. Rooms saved before it existed count as x1.

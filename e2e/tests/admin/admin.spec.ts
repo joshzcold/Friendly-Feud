@@ -112,6 +112,12 @@ test("team vs team final round gives each player's points to their own team", as
   await adminPage.startRoundOneButton.click();
   await expect(page.locator("#adminTeam0Score")).toHaveText(points);
   await expect(page.locator("#adminTeam1Score")).toHaveText("0");
+
+  // Coming back to the final round still knows player 1 was paid, so they cannot be paid twice.
+  await adminPage.finalRound.button.click();
+  await expect(giveTeam0).toBeDisabled();
+  await expect(giveTeam0).toHaveText("Points given");
+  await expect(page.locator("#finalRoundSwapTeamsButton")).toBeDisabled();
 });
 
 test("team vs team final round can swap which team each player plays for", async () => {

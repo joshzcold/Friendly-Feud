@@ -88,6 +88,7 @@ type game struct {
 	FinalRound2       []finalRound                 `json:"final_round_2"`
 	FinalRoundTimers  []int                        `json:"final_round_timers"`
 	FinalMultiply     int                          `json:"final_round_multiply"`
+	FinalPointsGiven  []bool                       `json:"final_round_points_given"`
 	Tick              int64                        `json:"tick"`
 	RoundStartTime    int64                        `json:"round_start_time"`
 }
