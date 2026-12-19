@@ -11,6 +11,8 @@ interface SettingsCheckboxProps {
   tooltip: string;
   settingKey: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
   disabled?: boolean;
+  /** Optional stable id, e.g. for tests. */
+  id?: string;
 }
 
 export default function SettingsCheckbox({
@@ -21,9 +23,11 @@ export default function SettingsCheckbox({
   tooltip,
   settingKey,
   disabled,
+  id: idProp,
 }: SettingsCheckboxProps) {
   const { t } = useTranslation();
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;

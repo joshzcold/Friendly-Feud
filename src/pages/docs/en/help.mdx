@@ -175,12 +175,34 @@ Press **Reveal First Round Answers** to show both players' answers together. The
   once points are awarded.
 </Callout>
 
+### Team vs team
+
+Normally both final round players are on the same side and play to 200 together. With **Team vs team** turned on (in
+[Game Setup](#game-setup), under _Final Round_), player 1 plays for one team and player 2 for the other, so the final
+round is a last chance for both teams to score.
+
+<Screenshot
+  src="/img/docs/admin_final_round_teams.webp"
+  alt="The final round controls with Team vs team turned on"
+  caption="Each player's total shows under their team, with Give points and Swap teams at the bottom."
+/>
+
+- At the bottom of the final round controls, each player's total shows under their team's name. Press **Give points**
+  to add a player's total to their team's score.
+- Player 1 plays for the first team. Press **Swap teams** before giving any points to make player 1 play for the second
+  team instead.
+- Use **Points multiplier** next to the round title to double or triple the final round totals. Each answer still
+  shows its normal points.
+- The TV shows each team's score beside the board and each player's total underneath it. There is no 200 point goal,
+  so _Win_ is not shown.
+- In round 2, the dimmed answers from player 1 are labelled _Other Team's Answer_.
+
 ## Game Setup
 
 Press **Game Setup** in the top bar to open the settings. Changes show up on the TV straight away. Press **Done** to close it.
 
 <Screenshot
-  src="/img/docs/admin_game_setup.png"
+  src="/img/docs/admin_game_setup.webp"
   alt="The Game Setup panel"
   caption="Game Setup groups every setting in one place."
 />
@@ -197,7 +219,10 @@ Press **Game Setup** in the top bar to open the settings. Changes show up on the
     **Player Buzzer Sounds** plays a sound on players' phones when they buzz. **First Press Only** limits it to the
     first player.
   </Control>
-  <Control name="Final Round">Rename the final round, for example to *Fast Money* or *Lightning Round*.</Control>
+  <Control name="Final Round">
+    Rename the final round, for example to *Fast Money* or *Lightning Round*. **Team vs team** has each final round
+    player play for their own team. See [Team vs team](#team-vs-team).
+  </Control>
   <Control name="Buzzer tablet">
     The link and host password for a shared buzzer screen. See [Buzzers](#buzzers).
   </Control>

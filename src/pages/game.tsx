@@ -1,5 +1,5 @@
 import BuzzerPopup from "@/components/BuzzerPopup";
-import FinalPage from "@/components/FinalPage";
+import FinalPage, { FinalRoundTeamScore } from "@/components/FinalPage";
 import QuestionBoard from "@/components/QuestionBoard";
 import Round from "@/components/Round";
 import ScaleToFit from "@/components/ScaleToFit";
@@ -336,7 +336,18 @@ export default function GamePage() {
     if (game.title) {
       gameSession = <TitlePage game={game} />;
     } else if (game.is_final_round) {
-      gameSession = (
+      gameSession = game.settings.final_round_teams ? (
+        // Team vs team: show both teams' scores beside the board and scale it all to fit the screen.
+        <div className="h-screen w-screen p-[2vw]">
+          <ScaleToFit contain className="flex h-full w-full items-center justify-center">
+            <div className="grid items-center gap-6" style={{ gridTemplateColumns: "192px 1060px 192px" }}>
+              <FinalRoundTeamScore game={game} player={0} />
+              <FinalPage game={game} timer={timer} />
+              <FinalRoundTeamScore game={game} player={1} />
+            </div>
+          </ScaleToFit>
+        </div>
+      ) : (
         <div className="flex w-full justify-center">
           <div className="flex w-11/12 flex-col space-y-6 py-20 sm:w-11/12 sm:px-8 md:w-4/6 lg:w-5/6">
             <FinalPage game={game} timer={timer} />
