@@ -115,6 +115,10 @@ export interface Settings {
   first_buzzer_sound_only: boolean;
   hide_join_info: boolean;
   avatars_enabled: boolean;
+  // Final round: each player plays for their own team instead of playing to 200 together.
+  final_round_teams: boolean;
+  // Team vs team: player 1 plays for the second team and player 2 for the first.
+  final_round_teams_swapped: boolean;
 }
 
 export interface SettingsTheme {
@@ -185,6 +189,11 @@ export interface Game {
   final_round: FinalRound[];
   final_round_2: FinalRound[];
   final_round_timers: number[];
+  // Points multiplier for the final round totals. Missing in rooms saved before it existed.
+  final_round_multiply?: number;
+  // Team vs team: whether each final round player's points were already given to their team.
+  // Missing in rooms saved before it existed.
+  final_round_points_given?: boolean[];
 
   // Timing properties
   tick: number;

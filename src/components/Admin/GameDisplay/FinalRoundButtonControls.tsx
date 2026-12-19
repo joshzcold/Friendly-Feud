@@ -1,5 +1,5 @@
 import FinalRoundPointTotals from "@/components/Admin/GameDisplay/FinalRoundPointTotals";
-import { debounce } from "@/lib/utils";
+import { debounce, isFinalRoundPointsGiven } from "@/lib/utils";
 import { FinalRound, Game, WSEvent } from "@/src/types/game";
 import { Award, Check, Eye, EyeOff, Repeat } from "lucide-react";
 import { Dispatch, SetStateAction } from "react";
@@ -60,6 +60,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
   const { t } = useTranslation();
   const partner = game.is_final_second ? game.final_round[index] : null;
   const awarded = isAwarded(row);
+  // Once this player's points were given to their team, their score must not change.
+  const locked = game.settings.final_round_teams && isFinalRoundPointsGiven(game, game.is_final_second ? 1 : 0);
 
   function commit(next: Game) {
     setGame(next);
@@ -80,7 +82,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
         {partner && (
           <span className="flex flex-row items-center gap-2">
             <span className="opacity-80">
-              {t("Partner's Answer")}: <b className="uppercase">{partner.input || `(${t("No Answer")})`}</b>
+              {game.settings.final_round_teams ? t("Other Team's Answer") : t("Partner's Answer")}:{" "}
+              <b className="uppercase">{partner.input || `(${t("No Answer")})`}</b>
             </span>
             {partner.input && (
               <button
@@ -168,7 +171,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
           id={`finalRoundAnswer${index}Selector`}
           aria-label={t("Matching answer")}
           value={pickedAnswer(row)}
-          className="min-w-0 rounded-lg border-2 border-blue-300 bg-black px-2 py-1.5 text-sm text-white"
+          disabled={locked}
+          className="min-w-0 rounded-lg border-2 border-blue-300 bg-black px-2 py-1.5 text-sm text-white disabled:opacity-50"
           onChange={(e) => {
             const picked = parseInt(e.target.value);
             commit(updateActiveRow(game, index, (r) => ({ ...r, selection: -(picked + 1) })));
@@ -184,7 +188,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
         <button
           id={`finalRoundAnswers${index}SubmitButton`}
           type="button"
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-success-900 bg-success-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-success-900"
+          disabled={locked}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-success-900 bg-success-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-success-900 disabled:pointer-events-none disabled:opacity-50"
           onClick={() => {
             const picked = pickedAnswer(row);
             const answer = picked !== 0 ? row.answers[picked - 1] : null;
@@ -259,7 +264,7 @@ export default function FinalRoundButtonControls({ game, send, setGame }: FinalR
           </div>
         ))}
       </div>
-      <FinalRoundPointTotals game={game} />
+      <FinalRoundPointTotals game={game} setGame={setGame} send={send} />
     </div>
   );
 }

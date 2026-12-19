@@ -241,6 +241,10 @@
   "Fun": "Seru",
   "Previous": "Sebelumnya",
   "Next": "Berikutnya",
+  "Team vs team": "Tim lawan tim",
+  "Player 1 plays for the first team and player 2 for the second. Each player's points go to their own team instead of playing to 200 together.": "Pemain 1 bermain untuk tim pertama dan pemain 2 untuk tim kedua. Poin setiap pemain masuk ke timnya sendiri, bukan dikumpulkan bersama untuk mencapai 200.",
+  "Swap teams": "Tukar tim",
+  "Other Team's Answer": "Jawaban tim lain",
   "errors": {
     "room_not_found": "Room tidak ditemukan",
     "host_quit": "Host keluar dari permainan",
