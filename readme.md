@@ -92,7 +92,7 @@ The application can be configured using environment variables. Check the `.env` 
 ![Example login screen](doc/example_login.png)
 ![Example rounds](doc/example_rounds.png)
 ![Example fast money ](doc/example_fast_money.png)
-![Example admin console ](doc/example_admin.png)
+![Example admin console ](public/img/docs/admin_title_screen.png)
 ![Example buzzer ](doc/example_buzzer.png)
 
 ## Contributing
