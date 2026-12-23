@@ -85,6 +85,7 @@ export function WheelBoard({ view, players }: GameViewProps<WheelView>) {
         points: wedge.value * (shown.double ? 2 : 1),
       });
     }
+    if (!shown.turn) return t("No players yet");
     const turn = t("{{name}} to spin", { name: nameOf(shown.turn) });
     const events: Partial<Record<WheelView["event"], string>> = {
       miss: t("No match"),
@@ -111,7 +112,7 @@ export function WheelBoard({ view, players }: GameViewProps<WheelView>) {
         </p>
       </BoardTop>
       <div className={css.board}>
-        <div className={`${css.frame} ${css.wheelFrame}`}>
+        <div className={`${css.frame} ${css.wheelFrame}`} data-idle={!spinning}>
           <div className={css.words} id="wheelPhrase" style={{ "--longest": longest } as CSSProperties}>
             {shown.words.map((word, i) => (
               <span key={`${shown.number}-${i}`} className={css.word}>
@@ -130,13 +131,13 @@ export function WheelBoard({ view, players }: GameViewProps<WheelView>) {
   );
 }
 
-export function WheelControls({ view, role, you, players, move }: GameViewProps<WheelView>) {
+export function WheelControls({ view, role, you, move }: GameViewProps<WheelView>) {
   const { t } = useTranslation();
   const { shown, spinning } = useSpin(view);
   const [solution, setSolution] = useState("");
   const host = role === "host";
   const playing = shown.phase === "spin" || shown.phase === "guess";
-  const canAct = playing && !spinning && (host || shown.turn === you);
+  const canAct = playing && !spinning && shown.turn !== "" && (host || shown.turn === you);
 
   const solve = (event: FormEvent) => {
     event.preventDefault();
@@ -145,18 +146,14 @@ export function WheelControls({ view, role, you, players, move }: GameViewProps<
     setSolution("");
   };
 
+  if (view.phase === "ready") return null;
+
   return (
     <div className="flex flex-col gap-4">
       {host && (
         <div className="flex flex-wrap items-center gap-2">
-          {(shown.phase === "ready" || shown.phase === "solved") && (
-            <ControlButton
-              id="wheelNext"
-              variant="primary"
-              size="lg"
-              disabled={!players.length}
-              onClick={() => move("next")}
-            >
+          {shown.phase === "solved" && (
+            <ControlButton id="wheelNext" variant="primary" size="lg" onClick={() => move("next")}>
               {t("Next puzzle")}
             </ControlButton>
           )}
@@ -179,7 +176,9 @@ export function WheelControls({ view, role, you, players, move }: GameViewProps<
       )}
       {canAct && (
         <>
-          {!host && <h2 className="text-center text-2xl font-bold text-foreground">{t("Your turn")}</h2>}
+          {!host && shown.phase === "spin" && (
+            <h2 className="text-center text-2xl font-bold text-foreground">{t("Your turn")}</h2>
+          )}
           {shown.phase === "spin" ? (
             <ControlButton id="wheelSpin" variant="success" size="lg" onClick={() => move("spin")}>
               {t("Spin the wheel")}

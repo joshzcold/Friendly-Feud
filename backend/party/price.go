@@ -88,16 +88,29 @@ func (p *price) reveal(t *Table) {
 	t.cue("right")
 }
 
+func (p *price) goTo(round int) {
+	p.index, p.phase, p.guesses, p.results = round, "guess", map[string]int{}, nil
+	if round == titleRound {
+		p.phase = "ready"
+	}
+}
+
 func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage) error {
 	switch {
+	case who.Role == RoleHost && move == "goto":
+		round, err := decodeRound(payload, len(p.products))
+		if err != nil {
+			return err
+		}
+		p.goTo(round)
+		return nil
 	case who.Role == RoleHost && move == "next" && (p.phase == "ready" || p.phase == "reveal"):
 		if p.index+1 >= len(p.products) {
 			p.phase = "done"
 			t.cue("win")
 			return nil
 		}
-		p.index++
-		p.phase, p.guesses, p.results = "guess", map[string]int{}, nil
+		p.goTo(p.index + 1)
 		return nil
 	case who.Role == RoleHost && move == "reveal" && p.phase == "guess":
 		p.reveal(t)
@@ -121,6 +134,8 @@ func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 	}
 	return errNotAllowed
 }
+
+func (p *price) PlayerJoined(*Table, string) {}
 
 func (p *price) PlayerLeft(_ *Table, id string) { delete(p.guesses, id) }
 

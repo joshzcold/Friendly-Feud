@@ -231,7 +231,7 @@ func TestQuarryLastDig(t *testing.T) {
 	table := seats("a", "b", "c")
 	table.player("a").Score = 1000
 	q := newQuarry(t)
-	must(t, q.Apply(table, host, "last", nil))
+	must(t, q.Apply(table, host, "goto", raw(map[string]int{"round": 1})))
 	stake := func(n int) json.RawMessage { return raw(map[string]int{"amount": n}) }
 	rejects(t, q.Apply(table, player("b"), "stake", stake(301)))
 	must(t, q.Apply(table, player("a"), "stake", stake(777)))
@@ -328,4 +328,29 @@ func TestRoomLifecycleOverWebsocket(t *testing.T) {
 	if server.findRoom(code) != nil {
 		t.Fatal("room should have expired")
 	}
+}
+
+func TestHostCanJumpBetweenRounds(t *testing.T) {
+	jump := func(round int) json.RawMessage { return raw(map[string]int{"round": round}) }
+	for game := range engines {
+		engine, err := newEngine(game)
+		must(t, err)
+		table := seats("a")
+		for _, round := range []int{1, 0, -1, 0} {
+			must(t, engine.Apply(table, host, "goto", jump(round)))
+		}
+		rejects(t, engine.Apply(table, player("a"), "goto", jump(0)))
+		for _, bad := range []json.RawMessage{jump(-2), jump(1000), raw(map[string]int{}), nil} {
+			rejects(t, engine.Apply(table, host, "goto", bad))
+		}
+	}
+}
+
+func TestWheelOpenedInEmptyRoomWaitsForPlayer(t *testing.T) {
+	table := seats()
+	w := newWheel(t, table)
+	rejects(t, w.Apply(table, host, "spin", nil))
+	table.Players = seats("a").Players
+	w.PlayerJoined(table, "a")
+	must(t, w.Apply(table, player("a"), "spin", nil))
 }

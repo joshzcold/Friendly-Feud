@@ -13,6 +13,16 @@ export function QuarryBoard({ view, role, you, players, move }: GameViewProps<Qu
   const { t } = useTranslation();
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
 
+  if (view.phase === "ready") {
+    return (
+      <div className={css.board}>
+        <div className={css.frame}>
+          <p className={`${css.slot} ${css.open} ${css.question}`}>{t("Waiting for the host to start")}</p>
+        </div>
+      </div>
+    );
+  }
+
   if (view.phase === "board") {
     const canPick = role === "host" || (role === "player" && view.picker === you);
     return (
@@ -140,7 +150,7 @@ export function QuarryBoard({ view, role, you, players, move }: GameViewProps<Qu
   );
 }
 
-function QuarryHostControls({ view, players, move }: GameViewProps<QuarryView>) {
+function QuarryHostControls({ view, move }: GameViewProps<QuarryView>) {
   const { t } = useTranslation();
   const button = (
     id: string,
@@ -153,6 +163,7 @@ function QuarryHostControls({ view, players, move }: GameViewProps<QuarryView>) 
       {label}
     </ControlButton>
   );
+  if (view.phase === "ready" || view.phase === "board") return null;
   const unjudged = view.entries?.some((entry) => entry.answered && !entry.judged);
   return (
     <div className="flex flex-col gap-4">
@@ -162,11 +173,6 @@ function QuarryHostControls({ view, players, move }: GameViewProps<QuarryView>) 
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {view.phase === "board" && (
-          <ControlButton id="quarryLast" disabled={!players.length} onClick={() => move("last")}>
-            {t("Start the Last Dig")}
-          </ControlButton>
-        )}
         {view.phase === "reading" && button("quarryOpen", t("Open the buzzers"), "open")}
         {view.phase === "answering" && (
           <>

@@ -36,6 +36,7 @@ type Engine interface {
 	Apply(t *Table, who Actor, move string, payload json.RawMessage) error
 	// View must leave out anything the actor should not know yet.
 	View(t *Table, who Actor) any
+	PlayerJoined(t *Table, id string)
 	PlayerLeft(t *Table, id string)
 }
 
@@ -118,6 +119,22 @@ func (t *Table) nextPlayer(id string) string {
 		}
 	}
 	return ""
+}
+
+// titleRound is the round number of the title screen, before the first round.
+const titleRound = -1
+
+func decodeRound(payload json.RawMessage, total int) (int, error) {
+	var in struct {
+		Round *int `json:"round"`
+	}
+	if err := decode(payload, &in); err != nil {
+		return 0, err
+	}
+	if in.Round == nil || *in.Round < titleRound || *in.Round >= total {
+		return 0, errBadInput
+	}
+	return *in.Round, nil
 }
 
 func decode(payload json.RawMessage, into any) error {

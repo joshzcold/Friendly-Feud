@@ -203,6 +203,7 @@ func (r *Room) attach(c *conn, who Actor, token string) {
 	c.room = r
 	if p := r.table.player(who.ID); p != nil {
 		p.Connected = true
+		r.engine.PlayerJoined(&r.table, who.ID)
 	}
 	if token != "" {
 		c.push(map[string]any{"action": "session", "role": who.Role, "room": r.code, "id": who.ID, "token": token})

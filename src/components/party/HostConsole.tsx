@@ -11,7 +11,9 @@ import { useTheme } from "next-themes";
 import { ChangeEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import GameStage from "./GameStage";
+import { GameBoard, GameControls } from "./GameStage";
+import css from "./party.module.css";
+import RoundNav from "./RoundNav";
 
 const MAX_PACK_BYTES = 900 * 1024;
 const smallButton = "rounded-lg border-2 p-1.5 text-foreground";
@@ -42,8 +44,8 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <header className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 shadow-sm xl:flex-row">
+    <div className="flex flex-col gap-3 p-3">
+      <header className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-secondary-500 bg-secondary-200 px-4 py-2 shadow-sm lg:flex-row">
         <div className="flex flex-row flex-wrap items-center justify-center gap-4">
           <div className="flex flex-col items-center rounded-xl bg-primary-700 px-5 py-2 text-white shadow">
             <span className="text-xs font-semibold uppercase tracking-widest opacity-80">{t("Room Code")}</span>
@@ -86,11 +88,15 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
           </button>
         </nav>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <Panel>
-          <GameStage state={state} move={move} />
+      <RoundNav state={state} move={move} />
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <Panel className={css.host}>
+          <GameBoard key={state.game} state={state} move={move} />
         </Panel>
-        <aside className="flex flex-col gap-4">
+        <aside className="flex flex-col gap-3">
+          <Panel id="partyControls" className="empty:hidden">
+            <GameControls key={state.game} state={state} move={move} />
+          </Panel>
           <Panel
             icon={<Users size={20} />}
             title={<span className="capitalize">{`${t("players")} (${t("number", { count: players.length })})`}</span>}

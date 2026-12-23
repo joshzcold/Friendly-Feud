@@ -446,7 +446,7 @@
 }
 .buzzer {
   display: block;
-  width: min(100%, 20rem);
+  width: min(100%, 20rem, 34vh);
   margin: 0 auto;
   font:
     700 1.8rem "Oswald",
@@ -498,18 +498,65 @@
   font-size: 1.2rem;
 }
 
-@container (max-width: 480px) {
+/* The host's board is kept short enough to leave the whole console on one screen. */
+@media (min-width: 1024px) {
+  .host .board {
+    max-width: max(30rem, calc((100vh - 21rem) * 1.75));
+    margin: 0 auto;
+  }
+  .host .top {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    column-gap: 1rem;
+    text-align: left;
+  }
+  .host ~ aside .keys {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.4rem;
+  }
+  .host ~ aside .key {
+    height: 2.2rem;
+    border-width: 2px;
+    font-size: 1.1rem;
+  }
+  .host .topBox {
+    grid-row: 1 / span 3;
+  }
+  .host .top .monitor {
+    width: 7.5rem;
+    border-width: 5px;
+  }
+  .host .multiplier {
+    right: 100%;
+    left: auto;
+    margin: 0 0.5rem 0 0;
+  }
+}
+.phone .key {
+  height: 2.6rem;
+}
+.phoneLogo {
+  height: clamp(3rem, 10vh, 5rem);
+}
+
+@container (max-width: 479px) {
   .wheelFrame {
     grid-template-columns: minmax(0, 1fr);
     gap: 4cqw;
     padding: 4cqw;
   }
   .tile {
-    --tile: min(8.5cqw, calc(90cqw / var(--longest) - 0.5cqw));
+    --tile: min(8.5cqw, 4.5vh, calc(90cqw / var(--longest) - 0.5cqw));
   }
   .dial {
-    width: 42cqw;
+    width: min(42cqw, 22vh);
     margin: 0 auto;
+  }
+  .wheelFrame[data-idle="true"] .dial {
+    display: none;
   }
   .rows {
     grid-template-columns: minmax(0, 1fr);

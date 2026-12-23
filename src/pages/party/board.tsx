@@ -1,4 +1,4 @@
-import GameStage from "@/components/party/GameStage";
+import { GameBoard } from "@/components/party/GameStage";
 import css from "@/components/party/party.module.css";
 import PartyLogo from "@/components/party/PartyLogo";
 import Scoreboard from "@/components/party/Scoreboard";
@@ -58,9 +58,10 @@ export default function PartyBoardPage() {
   const title = t(partyGames.find((game) => game.id === state?.game)?.title ?? "");
   const players = state?.players ?? [];
   const showTitle =
-    state && (state.game === "quarry" ? state.view.phase === "board" && !players.length : state.view.phase === "ready");
+    state &&
+    (state.view.phase === "ready" || (state.game === "quarry" && state.view.phase === "board" && !players.length));
   const sides = players.length > 0 && players.length <= MAX_SIDE_PLAYERS;
-  const stage = state && <GameStage state={state} move={() => {}} />;
+  const stage = state && <GameBoard key={state.game} state={state} move={() => {}} />;
 
   return (
     <main className={`${theme ?? "default"} game-screen ${css.page}`}>
@@ -71,8 +72,8 @@ export default function PartyBoardPage() {
       <StrikeOverlay count={strike ? 1 : null} />
       {!state && <p className="p-8 text-center text-3xl text-foreground">{t("This window needs an open room")}</p>}
       {state && showTitle && (
-        <div className="title-page-background flex min-h-screen flex-col items-center justify-center gap-8 bg-gradient-to-t from-primary-900 via-primary-200 to-primary-900 p-5">
-          <PartyLogo title={title} className="max-h-[50vh] w-full" />
+        <div className="title-page-background flex h-screen flex-col items-center justify-center gap-[3vh] overflow-y-auto bg-gradient-to-t from-primary-900 via-primary-200 to-primary-900 p-5">
+          <PartyLogo title={title} className="min-h-24 w-full max-w-5xl shrink" />
           <RoomCode code={state.room} />
           <ul className="flex flex-wrap justify-center gap-2">
             {players.map((player) => (

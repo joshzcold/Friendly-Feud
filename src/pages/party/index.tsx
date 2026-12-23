@@ -1,4 +1,4 @@
-import GameStage from "@/components/party/GameStage";
+import { GameBoard, GameControls } from "@/components/party/GameStage";
 import HostConsole from "@/components/party/HostConsole";
 import Lobby from "@/components/party/Lobby";
 import css from "@/components/party/party.module.css";
@@ -40,7 +40,10 @@ export default function PartyPage() {
       {state?.role === "player" && (
         <div className={`${css.phone} mx-auto flex max-w-3xl flex-col gap-4 p-3`}>
           <header className="flex items-center justify-between gap-3">
-            <PartyLogo title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")} className="h-20" />
+            <PartyLogo
+              title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")}
+              className={css.phoneLogo}
+            />
             <button
               id="partyLeave"
               className="w-24 shrink-0 rounded-lg bg-secondary-500 p-2 font-bold uppercase text-foreground shadow-md hover:bg-secondary-200"
@@ -50,7 +53,8 @@ export default function PartyPage() {
             </button>
           </header>
           <Scoreboard state={state} players={phoneScores} />
-          <GameStage state={state} move={move} />
+          <GameBoard key={`${state.game}-board`} state={state} move={move} />
+          <GameControls key={`${state.game}-controls`} state={state} move={move} />
         </div>
       )}
     </main>

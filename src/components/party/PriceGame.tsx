@@ -82,10 +82,12 @@ export function PriceBoard({ view, role, players }: GameViewProps<PriceView>) {
   );
 }
 
-export function PriceControls({ view, role, you, players, move }: GameViewProps<PriceView>) {
+export function PriceControls({ view, role, you, move }: GameViewProps<PriceView>) {
   const { t } = useTranslation();
   const money = useMoney(view.currency);
   const [amount, setAmount] = useState("");
+
+  if (view.phase === "ready") return null;
 
   if (role === "host") {
     return (
@@ -100,15 +102,9 @@ export function PriceControls({ view, role, you, players, move }: GameViewProps<
             </ControlButton>
           </>
         )}
-        {(view.phase === "ready" || view.phase === "reveal") && (
-          <ControlButton
-            id="priceNext"
-            variant="primary"
-            size="lg"
-            disabled={!players.length}
-            onClick={() => move("next")}
-          >
-            {view.phase === "reveal" && view.number === view.total ? t("Finish") : t("Next item")}
+        {view.phase === "reveal" && (
+          <ControlButton id="priceNext" variant="primary" size="lg" onClick={() => move("next")}>
+            {view.number === view.total ? t("Finish") : t("Next item")}
           </ControlButton>
         )}
       </div>

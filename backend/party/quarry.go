@@ -7,6 +7,7 @@ import (
 )
 
 const (
+	quarryRounds   = 2 // the board and the last dig
 	quarryGemValue = 100
 	// Players with a low score can still stake this much in the Last Dig.
 	quarryMinStake = 300
@@ -41,7 +42,7 @@ type quarry struct {
 	last       lastDig
 	mined      map[[2]int]bool
 	motherlode [2]int
-	phase      string // board, reading, open, answering, reveal, stake, dig, judge, done
+	phase      string // ready, board, reading, open, answering, reveal, stake, dig, judge, done
 	pick       [2]int
 	picker     string
 	buzzed     string
@@ -108,6 +109,19 @@ func (q *quarry) reopen(t *Table) {
 	q.phase = "reveal"
 }
 
+// goTo switches between the title, the board and the last dig. Mined gems stay mined.
+func (q *quarry) goTo(round int) {
+	q.buzzed, q.entries = "", map[string]*digEntry{}
+	switch round {
+	case titleRound:
+		q.phase = "ready"
+	case 0:
+		q.phase = "board"
+	default:
+		q.phase = "stake"
+	}
+}
+
 func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage) error {
 	if who.Role == RolePlayer {
 		return q.applyPlayer(t, who.ID, move, payload)
@@ -116,6 +130,13 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 		return errNotAllowed
 	}
 	switch {
+	case move == "goto":
+		round, err := decodeRound(payload, quarryRounds)
+		if err != nil {
+			return err
+		}
+		q.goTo(round)
+		return nil
 	case move == "pick" && q.phase == "board":
 		return q.applyPick(t, payload)
 	case move == "open" && q.phase == "reading":
@@ -144,9 +165,6 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 		return nil
 	case move == "back" && q.phase == "reveal":
 		q.phase, q.buzzed = "board", ""
-		return nil
-	case move == "last" && q.phase == "board":
-		q.phase, q.entries = "stake", map[string]*digEntry{}
 		return nil
 	case move == "ask" && q.phase == "stake":
 		q.phase = "dig"
@@ -257,6 +275,8 @@ func (q *quarry) applyPlayer(t *Table, id, move string, payload json.RawMessage)
 	}
 	return errNotAllowed
 }
+
+func (q *quarry) PlayerJoined(*Table, string) {}
 
 func (q *quarry) PlayerLeft(t *Table, id string) {
 	delete(q.entries, id)

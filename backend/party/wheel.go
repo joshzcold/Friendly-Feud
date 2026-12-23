@@ -92,15 +92,18 @@ func (w *wheel) next(t *Table) error {
 		t.cue("win")
 		return nil
 	}
-	opener := t.nextPlayer(w.opener)
-	if opener == "" {
-		return errNoPlayer
-	}
-	w.index++
-	w.opener, w.turn = opener, opener
-	w.phase, w.winner, w.event, w.double = "spin", "", "", false
-	w.bank, w.used = map[string]int{}, map[rune]bool{}
+	w.goTo(t, w.index+1)
 	return nil
+}
+
+func (w *wheel) goTo(t *Table, round int) {
+	w.index, w.phase, w.turn = round, "ready", ""
+	w.winner, w.event, w.double = "", "", false
+	w.bank, w.used = map[string]int{}, map[rune]bool{}
+	if round != titleRound {
+		w.turn = t.nextPlayer(w.opener)
+		w.opener, w.phase = w.turn, "spin"
+	}
 }
 
 func (w *wheel) pass(t *Table) {
@@ -171,6 +174,13 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 	playing := w.phase == "spin" || w.phase == "guess"
 	if who.Role == RoleHost {
 		switch move {
+		case "goto":
+			round, err := decodeRound(payload, len(w.puzzles))
+			if err != nil {
+				return err
+			}
+			w.goTo(t, round)
+			return nil
 		case "next":
 			if w.phase != "ready" && w.phase != "solved" {
 				return errNotAllowed
@@ -238,6 +248,13 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 		return nil
 	}
 	return errNotAllowed
+}
+
+// PlayerJoined hands the turn to the first player when a puzzle was opened in an empty room.
+func (w *wheel) PlayerJoined(_ *Table, id string) {
+	if w.turn == "" && (w.phase == "spin" || w.phase == "guess") {
+		w.turn, w.opener = id, id
+	}
 }
 
 func (w *wheel) PlayerLeft(t *Table, id string) {

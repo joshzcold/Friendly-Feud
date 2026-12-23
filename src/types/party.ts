@@ -49,7 +49,7 @@ export interface QuarryEntry {
 }
 
 export interface QuarryView {
-  phase: "board" | "reading" | "open" | "answering" | "reveal" | "stake" | "dig" | "judge" | "done";
+  phase: "ready" | "board" | "reading" | "open" | "answering" | "reveal" | "stake" | "dig" | "judge" | "done";
   seams: { name: string; gems: { value: number; mined: boolean }[] }[];
   picker: string;
   buzzed: string;

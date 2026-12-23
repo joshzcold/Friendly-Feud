@@ -27,7 +27,7 @@ async function openRoom(browser: Browser, game: string, names: string[]) {
 test("wheel: a player spins and solves the phrase", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "wheel", ["Ann"]);
   const [ann] = players;
-  await host.locator("#wheelNext").click();
+  await host.locator("#partyStart").click();
   await ann.locator("#wheelSpin").click();
   await expect(board.locator("#wheelStatus")).toContainText("spinning");
   await expect(ann.locator("#wheelSolution")).toBeVisible({ timeout: 10000 });
@@ -43,7 +43,7 @@ test("wheel: a player spins and solves the phrase", async ({ browser }) => {
 test("price: guesses stay hidden until the reveal", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "price", ["Ann", "Bo"]);
   const [ann, bo] = players;
-  await host.locator("#priceNext").click();
+  await host.locator("#partyStart").click();
   await ann.locator("#priceGuess").fill("34.99");
   await ann.locator("#priceLock").click();
   await expect(board.locator("#priceStatus")).toContainText("1 of 2");
@@ -99,6 +99,22 @@ test("rooms: refresh, switching games and custom packs", async ({ browser }) => 
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(pack)),
   });
-  await host.locator("#priceNext").click();
+  await host.locator("#partyStart").click();
   await expect(board.getByText("Test teapot")).toBeVisible();
+});
+
+test("host: moves between rounds and keeps the console on one screen", async ({ browser }) => {
+  const { host, board } = await openRoom(browser, "price", []);
+  await host.setViewportSize({ width: 1280, height: 720 });
+  await host.locator("#partyStart").click();
+  await expect(host.locator("#partyScreen")).toContainText("Round 1 of");
+  await host.locator("#partyNext").click();
+  await expect(board.locator("main")).toContainText("Item 2 of");
+  await host.locator("#partyRound").selectOption("3");
+  await expect(board.locator("main")).toContainText("Item 4 of");
+  await host.locator("#partyPrevious").click();
+  await expect(board.locator("main")).toContainText("Item 3 of");
+  await expect(host.locator("#priceReveal")).toBeInViewport({ ratio: 1 });
+  await host.locator("#partyTitle").click();
+  await expect(host.locator("#partyStart")).toBeVisible();
 });
