@@ -174,11 +174,11 @@ func TestPriceRoundHidesGuessesAndPrice(t *testing.T) {
 	must(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 4321})))
 	rejects(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 1})))
 	rejects(t, p.Apply(table, player("b"), "guess", raw(map[string]int{"cents": -5})))
-	if v := viewText(p, table, player("b")); strings.Contains(v, "7654") || strings.Contains(v, "4321") {
+	if v := viewText(p, table, player("b")); strings.Contains(v, "7700") || strings.Contains(v, "4400") {
 		t.Fatal("price or guess leaked: " + v)
 	}
 	must(t, p.Apply(table, host, "reveal", nil))
-	if !strings.Contains(viewText(p, table, player("b")), "7654") || table.player("a").Score == 0 {
+	if !strings.Contains(viewText(p, table, player("b")), "7700") || table.player("a").Score == 0 {
 		t.Fatal("reveal should show the price and pay out")
 	}
 	must(t, p.Apply(table, host, "next", nil))
@@ -498,5 +498,46 @@ func TestHostUploadsPicturesAndPlayersFetchThem(t *testing.T) {
 	hostConn.until(action("quit"))
 	if res, _ := fetch(code + "/" + id); res.StatusCode != 404 {
 		t.Fatal("pictures should go away with the room")
+	}
+}
+
+func TestPricesAndGuessesRoundUp(t *testing.T) {
+	for price, want := range map[float64]int{0.01: 100, 0.15: 100, 1: 100, 34.99: 3500, 35: 3500, 35.01: 3600, 1_000_000: priceMaxCents} {
+		if got := (product{Price: price}).cents(); got != want {
+			t.Errorf("%v: got %d, want %d", price, got, want)
+		}
+	}
+	table := &Table{Players: []*Player{{ID: "a"}}}
+	p := &price{}
+	must(t, p.Load([]byte(`{"products":[{"name":"Lamp","price":34.99}]}`)))
+	must(t, p.Apply(table, host, "next", nil))
+	must(t, p.Apply(table, player("a"), "guess", json.RawMessage(`{"cents":3410}`)))
+	must(t, p.Apply(table, host, "reveal", nil))
+	if got := p.results[0]; got.Cents != 3500 || got.Points != priceMaxPoints+priceBonus {
+		t.Fatalf("a guess of 34.10 should count as 35, got %+v", got)
+	}
+}
+
+func TestPriceCanBeHiddenFromTheHost(t *testing.T) {
+	table := seats("a")
+	p := &price{}
+	pack := []byte(`{"products":[{"name":"Lamp","price":77}]}`)
+	must(t, p.Load(pack))
+	hide := func(hidden bool) json.RawMessage { return raw(map[string]bool{"hidden": hidden}) }
+	rejects(t, p.Apply(table, player("a"), "hide_price", hide(true)))
+	must(t, p.Apply(table, host, "hide_price", hide(true)))
+	must(t, p.Load(pack))
+	must(t, p.Apply(table, host, "next", nil))
+	if v := viewText(p, table, host); strings.Contains(v, "7700") {
+		t.Fatal("price reached the host: " + v)
+	}
+	must(t, p.Apply(table, host, "hide_price", hide(false)))
+	if !strings.Contains(viewText(p, table, host), "7700") {
+		t.Fatal("the host should see the price again")
+	}
+	must(t, p.Apply(table, host, "hide_price", hide(true)))
+	must(t, p.Apply(table, host, "reveal", nil))
+	if !strings.Contains(viewText(p, table, host), "7700") {
+		t.Fatal("the reveal should show the price to the host")
 	}
 }

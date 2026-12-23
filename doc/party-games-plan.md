@@ -39,7 +39,8 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
 also has double, slip (lose the turn) and spill (lose the round's points). Solving banks the round's points plus a bonus.
 
 **The Price is Close**: everyone locks in a guess at the same time. Points scale with how close the guess is, high or
-low, with a bonus for landing within 2%.
+low, with a bonus for landing within 2%. Prices and guesses are rounded up to the nearest dollar.
+The host can hide the price from their own console until the reveal, so they can guess along.
 
 **Quiz Quarry**: the trivia board game. Topics are rock seams and deeper gems are worth more. Players buzz in; a wrong
 answer costs half the value and locks that player out of the clue. One hidden motherlode is worth double. The Last Dig

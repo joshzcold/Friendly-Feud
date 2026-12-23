@@ -11,9 +11,12 @@ import css from "./party.module.css";
 function useMoney(currency: string) {
   const { i18n } = useTranslation();
   return (cents: number) =>
-    new Intl.NumberFormat(i18n.language, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(
-      cents / 100
-    );
+    new Intl.NumberFormat(i18n.language, {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      maximumFractionDigits: 0,
+    }).format(cents / 100);
 }
 
 export function PriceBoard({ view, room, role, players }: GameViewProps<PriceView>) {
@@ -113,9 +116,11 @@ export function PriceControls({ view, role, you, move }: GameViewProps<PriceView
       <div className="flex flex-col gap-4">
         {view.phase === "guess" && (
           <>
-            <p className={secretClass}>
-              {t("Only you can see this")} <b>{money(view.cents ?? 0)}</b>
-            </p>
+            {!view.hideFromHost && (
+              <p className={secretClass}>
+                {t("Only you can see this")} <b id="secretPrice">{money(view.cents ?? 0)}</b>
+              </p>
+            )}
             <ControlButton id="priceReveal" variant="primary" size="lg" onClick={() => move("reveal")}>
               {t("Reveal the price")}
             </ControlButton>

@@ -135,6 +135,16 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
                   </ControlButton>
                 ))}
               </div>
+              <label className="mt-3 flex cursor-pointer flex-row items-center gap-3 text-foreground">
+                <input
+                  id="hidePrice"
+                  type="checkbox"
+                  className="size-5 shrink-0 cursor-pointer rounded accent-primary-700"
+                  checked={Boolean(state.view.hideFromHost)}
+                  onChange={(e) => move("hide_price", { hidden: e.target.checked })}
+                />
+                {t("Hide the price from me until the reveal")}
+              </label>
             </Panel>
           )}
           <Panel

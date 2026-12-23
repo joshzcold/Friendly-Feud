@@ -22,6 +22,15 @@ for (const [game, source] of [
     await page.goto("/party");
     await page.locator(`#host-price-${game}`).click();
     await expect(page.locator(`#pack-price-${game}`)).toHaveAttribute("aria-pressed", "true");
+    const room = (await page.locator("#partyRoomCode").innerText()).trim();
+    const board = await context.newPage();
+    await board.goto(`/party/board?room=${room}`);
+    await expect(board.locator(`[data-logo="${game}"]`)).toBeVisible();
+    await page.locator("#pack-price").click();
+    await expect(board.locator('[data-logo="price"]')).toBeVisible();
+    await page.locator(`#random-${game}`).click();
+    await expect(board.locator(`[data-logo="${game}"]`)).toBeVisible();
+    await page.locator(`#pack-price-${game}`).click();
     await page.locator("#partyStart").click();
     await expect(page.locator("main")).toContainText(source);
     await expect(page.locator("#productPhoto")).toHaveJSProperty("naturalWidth", 1);

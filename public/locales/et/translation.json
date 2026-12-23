@@ -385,6 +385,7 @@
   "Remove photo": "Eemalda foto",
   "This picture cannot be used": "Seda pilti ei saa kasutada",
   "Upload photo": "Laadi foto üles",
+  "Hide the price from me until the reveal": "Peida hind minu eest kuni avaldamiseni",
   "errors": {
     "room_not_found": "Mängu ei leitud",
     "host_quit": "Mängu juht lahkus mängust",

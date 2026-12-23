@@ -187,3 +187,20 @@ func TestCardPicturesInARoom(t *testing.T) {
 	}
 	rejects(t, room.engine.Load([]byte(`{"products":[{"name":"x","price":1,"card":"https://example.com"}]}`)))
 }
+
+func TestPriceKnowsWhichCardsAreInPlay(t *testing.T) {
+	for pack, want := range map[string]string{
+		`{"products":[{"name":"a","price":1,"card":"magic:1"},{"name":"b","price":1,"card":"magic:2"}]}`:         "magic",
+		`{"products":[{"name":"a","price":1,"card":"pokemon:base1-4"}]}`:                                         "pokemon",
+		`{"products":[{"name":"a","price":1,"card":"magic:1"},{"name":"b","price":1,"card":"pokemon:base1-4"}]}`: "",
+		`{"products":[{"name":"a","price":1,"card":"magic:1"},{"name":"b","price":1}]}`:                          "",
+		// One random item from a mixed pack must not pass for a pack of cards.
+		`{"rounds":1,"products":[{"name":"a","price":1,"card":"magic:1"},{"name":"b","price":1,"card":"pokemon:base1-4"}]}`: "",
+	} {
+		p := &price{}
+		must(t, p.Load([]byte(pack)))
+		if p.cards != want {
+			t.Errorf("%s: got %q", pack, p.cards)
+		}
+	}
+}

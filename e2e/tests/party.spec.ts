@@ -47,14 +47,14 @@ test("price: guesses stay hidden until the reveal", async ({ browser }) => {
   await ann.locator("#priceGuess").fill("34.99");
   await ann.locator("#priceLock").click();
   await expect(board.locator("#priceStatus")).toContainText("1 of 2");
-  await expect(board.getByText("$34.99")).toHaveCount(0);
+  await expect(board.getByText("$35")).toHaveCount(0);
   await bo.locator("#priceGuess").fill("17,50");
   await bo.locator("#priceLock").click();
   await expect(board.locator("#priceStatus")).toContainText("2 of 2");
   await host.locator("#priceReveal").click();
-  await expect(board.locator("#actualPrice")).toHaveText("$34.99");
+  await expect(board.locator("#actualPrice")).toHaveText("$35");
   await expect(ann.locator("#myPoints")).toHaveText("+1500");
-  await expect(bo.locator("#myPoints")).toHaveText("+500");
+  await expect(bo.locator("#myPoints")).toHaveText("+514");
 });
 
 test("quarry: buzzing, judging and the last dig", async ({ browser }) => {
@@ -211,4 +211,22 @@ test("price: the host can switch to a trading card pack", async ({ browser }) =>
     await host.locator("#priceReveal").click();
     await expect(board.locator("#actualPrice")).toContainText("$");
   }
+});
+
+test("price: the host can hide the price from themselves until the reveal", async ({ browser }) => {
+  const { host } = await openRoom(browser, "price", []);
+  await host.locator("#hidePrice").click();
+  await expect(host.locator("#hidePrice")).toBeChecked();
+  await host.locator("#partyStart").click();
+  await expect(host.locator("#priceReveal")).toBeVisible();
+  await expect(host.locator("#secretPrice")).toHaveCount(0);
+  await host.reload();
+  await expect(host.locator("#hidePrice")).toBeChecked();
+  await expect(host.locator("#secretPrice")).toHaveCount(0);
+  await host.locator("#priceReveal").click();
+  await expect(host.locator("#actualPrice")).toContainText("$");
+  await host.locator("#priceNext").click();
+  await expect(host.locator("#secretPrice")).toHaveCount(0);
+  await host.locator("#hidePrice").click();
+  await expect(host.locator("#secretPrice")).toContainText("$");
 });

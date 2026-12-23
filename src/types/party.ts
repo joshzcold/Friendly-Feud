@@ -32,11 +32,15 @@ export interface PriceView {
   total: number;
   currency: string;
   credit: string;
+  /** Set when every item is a card of that game. */
+  cards: "" | "magic" | "pokemon";
   locked: string[];
   results: { id: string; cents: number; points: number; bonus: boolean }[] | null;
   /** `image` is the id of an uploaded picture, or empty to show the emoji. */
   product?: { name: string; blurb: string; icon: string; image: string };
   cents?: number;
+  /** Only sent to the host. */
+  hideFromHost?: boolean;
   myGuess?: number;
 }
 

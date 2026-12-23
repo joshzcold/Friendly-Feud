@@ -385,6 +385,7 @@
   "Remove photo": "Remove photo",
   "This picture cannot be used": "This picture cannot be used",
   "Upload photo": "Upload photo",
+  "Hide the price from me until the reveal": "Hide the price from me until the reveal",
   "errors": {
     "room_not_found": "Room not found",
     "host_quit": "Host quit the game",

@@ -1,4 +1,4 @@
-import { PartyGameId } from "@/types/party";
+import { PartyGameId, PriceView } from "@/types/party";
 import { ReactNode, useId } from "react";
 
 /** Splits a title over two lines of similar length. */
@@ -27,7 +27,11 @@ interface Lettering {
 
 const OVAL: Lettering = { x: 180, y: 106, width: 230, gap: 52, maxSize: 60 };
 
-const LETTERING: Record<PartyGameId, Lettering> = {
+type LogoId = PartyGameId | "magic" | "pokemon";
+
+const LETTERING: Record<LogoId, Lettering> = {
+  magic: { x: 184, y: 112, width: 250, gap: 47, maxSize: 50 },
+  pokemon: { x: 168, y: 153, width: 240, gap: 40, maxSize: 42 },
   wheel: { x: 180, y: 111, width: 245, gap: 37, maxSize: 40 },
   price: { x: 204, y: 82, width: 250, gap: 48, maxSize: 52 },
   quarry: { x: 180, y: 118, width: 280, gap: 44, maxSize: 50 },
@@ -151,6 +155,144 @@ function Quarry({ id }: { id: string }) {
   );
 }
 
+/** A small hanging price tag, shared by the card logos to tie them to The Price is Close. */
+function HangingTag({ id, x, y, turn }: { id: string; x: number; y: number; turn: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${turn})`} strokeLinejoin="round">
+      <path d="M 0 0 Q 10 -12 2 -26" fill="none" stroke="#000" strokeWidth="5" />
+      <path d="M 0 0 Q 10 -12 2 -26" fill="none" stroke="#fff" strokeWidth="2.5" />
+      <path d="M -10 -8 H 10 L 20 6 V 44 H -20 V 6 Z" fill={`url(#${id}gold)`} stroke="#000" strokeWidth="2" />
+      <circle r="4.5" fill="#fff" stroke="#000" strokeWidth="1.5" />
+      <path
+        d="M -11 20 q 5.5 -6 11 -2 t 11 -2 M -11 32 q 5.5 -6 11 -2 t 11 -2"
+        fill="none"
+        stroke="#000"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+    </g>
+  );
+}
+
+function Sparkle({ x, y, size, color = "#fff7c2" }: { x: number; y: number; size: number; color?: string }) {
+  return (
+    <path
+      transform={`translate(${x} ${y}) scale(${size})`}
+      d="M 0 -10 Q 1.5 -1.5 10 0 Q 1.5 1.5 0 10 Q -1.5 1.5 -10 0 Q -1.5 -1.5 0 -10 Z"
+      fill={color}
+      stroke="#000"
+      strokeWidth={1.2 / size}
+    />
+  );
+}
+
+/** A spell book with a wizard's hat and wand. */
+function SpellBook({ id }: { id: string }) {
+  const corner = "M 0 0 H 40 Q 34 12 22 14 Q 14 22 12 34 Q 8 40 0 40 Z";
+  return (
+    <>
+      <linearGradient id={`${id}leather`} x1="0" y1="1" x2="0.3" y2="0">
+        <stop offset="0" stopColor="#2e1065" />
+        <stop offset="1" stopColor="#7e22ce" />
+      </linearGradient>
+      <g stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M 22 52 Q 22 40 34 40 H 338 Q 346 40 346 48 V 206 H 38 Q 22 206 22 190 Z" fill="#1e0a45" />
+        <path d="M 34 178 H 340 V 200 H 38 Q 28 200 28 189 Q 28 178 34 178 Z" fill="#fef3c7" />
+        <path d="M 36 185 H 339 M 34 192 H 339" stroke="#b45309" strokeWidth="1.2" />
+        <path
+          d="M 22 48 Q 22 36 34 36 H 338 Q 346 36 346 44 V 180 H 36 Q 22 180 22 192 Z"
+          fill={`url(#${id}leather)`}
+        />
+      </g>
+      <path d="M 44 36 V 180" stroke="#000" strokeOpacity="0.45" strokeWidth="3" />
+      <g fill="none" stroke="#e9d5ff" strokeOpacity="0.35" strokeWidth="2">
+        <circle cx="194" cy="108" r="64" />
+        <circle cx="194" cy="108" r="55" />
+        <path d="M 206 72 A 38 38 0 1 0 230 124 A 32 32 0 1 1 206 72 Z" fill="#e9d5ff" fillOpacity="0.18" />
+        <circle cx="194" cy="108" r="59.5" strokeWidth="5" strokeDasharray="2 13.6" />
+      </g>
+      <g fill="#d97706" stroke="#000" strokeWidth="2" strokeLinejoin="round">
+        <path transform="translate(346 36) scale(-1 1)" d={corner} />
+      </g>
+      <g transform="translate(74 42) rotate(-14)" stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M -30 2 Q -14 -20 -8 -40 Q 4 -44 20 -32 Q 12 -32 12 -24 Q 18 -8 30 2 Z" fill="#1d4ed8" />
+        <path d="M -27 -3 Q 0 7 26 -3 L 31 5 Q 0 16 -32 5 Z" fill="#f59e0b" />
+        <ellipse cy="8" rx="50" ry="9" fill="#1d4ed8" />
+        <path d="M -27 -1 Q 0 9 27 -1 L 30 5 Q 0 14 -31 5 Z" fill="#f59e0b" />
+      </g>
+      <Sparkle x={72} y={18} size={0.7} />
+      <g transform="translate(318 34) rotate(38)" stroke="#000" strokeWidth="2">
+        <rect x="-4" y="-14" width="8" height="66" rx="3" fill="#78350f" />
+        <rect x="-4" y="-14" width="8" height="12" rx="3" fill="#fef3c7" />
+      </g>
+      <Sparkle x={330} y={18} size={1.5} color="#fde047" />
+      <Sparkle x={296} y={14} size={0.6} />
+      <Sparkle x={300} y={60} size={0.55} />
+      <HangingTag id={id} x={318} y={154} turn={-10} />
+    </>
+  );
+}
+
+/** A made-up monster leaning over a playing mat, with cards fanned out behind it. */
+function MonsterCard({ id }: { id: string }) {
+  const cards = [
+    { x: 82, turn: -24, color: "#f97316" },
+    { x: 278, turn: 24, color: "#ec4899" },
+    { x: 116, turn: -11, color: "#84cc16" },
+    { x: 244, turn: 11, color: "#38bdf8" },
+  ];
+  return (
+    <>
+      <linearGradient id={`${id}mat`} x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stopColor="#134e4a" />
+        <stop offset="1" stopColor="#0d9488" />
+      </linearGradient>
+      {cards.map(({ x, turn, color }) => (
+        <g key={x} transform={`translate(${x} 78) rotate(${turn})`} stroke="#000" strokeLinejoin="round">
+          <rect x="-34" y="-58" width="68" height="100" rx="7" fill="#fff" strokeWidth="2.5" />
+          <rect x="-27" y="-51" width="54" height="86" rx="4" fill={color} strokeWidth="1.5" />
+          <path
+            d="M 0 -42 L 5 -31 L 17 -30 L 8 -22 L 11 -10 L 0 -17 L -11 -10 L -8 -22 L -17 -30 L -5 -31 Z"
+            fill="#fff"
+            stroke="none"
+          />
+        </g>
+      ))}
+      <g stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M 144 50 Q 116 50 112 82 Q 128 84 144 72 Z" fill="#6d28d9" />
+        <path d="M 216 50 Q 244 50 248 82 Q 232 84 216 72 Z" fill="#6d28d9" />
+        <path d="M 170 22 Q 170 8 184 3 Q 186 14 192 24 Z" fill="#fde68a" />
+        <path d="M 134 100 Q 130 20 180 20 Q 230 20 226 100 Z" fill="#a78bfa" />
+        <path d="M 156 24 Q 150 14 156 8 Q 162 14 168 20 Z" fill="#6d28d9" />
+      </g>
+      <ellipse cx="180" cy="80" rx="24" ry="16" fill="#ddd6fe" />
+      <g stroke="#000" strokeWidth="2">
+        <ellipse cx="160" cy="54" rx="11" ry="13" fill="#fff" />
+        <ellipse cx="200" cy="54" rx="11" ry="13" fill="#fff" />
+        <path d="M 168 74 Q 180 86 192 74" fill="none" strokeWidth="3" strokeLinecap="round" />
+        <path d="M 184 78 L 187 85 L 191 75.5 Z" fill="#fff" strokeWidth="1.2" />
+      </g>
+      <circle cx="162" cy="56" r="6.5" />
+      <circle cx="198" cy="56" r="6.5" />
+      <circle cx="164.5" cy="53" r="2.4" fill="#fff" />
+      <circle cx="200.5" cy="53" r="2.4" fill="#fff" />
+      <path
+        d="M 30 94 H 330 Q 348 94 348 112 V 188 Q 348 206 330 206 H 30 Q 12 206 12 188 V 112 Q 12 94 30 94 Z"
+        fill={`url(#${id}mat)`}
+        stroke="#000"
+        strokeWidth="2.5"
+      />
+      <rect x="19" y="101" width="322" height="98" rx="12" fill="none" stroke={`url(#${id}ring)`} strokeWidth="6" />
+      <g fill="#a78bfa" stroke="#000" strokeWidth="2.5">
+        <path d="M 122 90 Q 122 82 134 82 Q 148 82 148 92 Q 148 104 135 104 Q 122 104 122 90 Z" />
+        <path d="M 212 92 Q 212 82 226 82 Q 238 82 238 90 Q 238 104 225 104 Q 212 104 212 92 Z" />
+        <path d="M 131 95 V 103 M 139 95 V 103 M 221 95 V 103 M 229 95 V 103" strokeWidth="2" strokeLinecap="round" />
+      </g>
+      <HangingTag id={id} x={320} y={146} turn={-8} />
+    </>
+  );
+}
+
 function Oval({ id }: { id: string }) {
   return (
     <>
@@ -165,20 +307,25 @@ interface PartyLogoProps {
   title: string;
   /** Leave out for the logo of the party games as a whole. */
   game?: PartyGameId;
+  /** The trading cards in play, which give The Price is Close a logo of its own. */
+  cards?: PriceView["cards"];
   className?: string;
 }
 
-export default function PartyLogo({ title, game, className = "" }: PartyLogoProps) {
+export default function PartyLogo({ title, game, cards, className = "" }: PartyLogoProps) {
   const id = useId().replace(/\W/g, "");
   const lines = twoLines(title);
-  const { x, y, width, gap, maxSize } = game ? LETTERING[game] : OVAL;
-  const art: Record<PartyGameId, ReactNode> = {
+  const art: Record<LogoId, ReactNode> = {
+    magic: <SpellBook id={id} />,
+    pokemon: <MonsterCard id={id} />,
     wheel: <Wheel id={id} />,
     price: <PriceTag id={id} />,
     quarry: <Quarry id={id} />,
   };
+  const logo: LogoId | undefined = cards || game;
+  const { x, y, width, gap, maxSize } = logo ? LETTERING[logo] : OVAL;
   return (
-    <svg viewBox="0 0 360 212" className={className} role="img" aria-label={title}>
+    <svg viewBox="0 0 360 212" className={className} role="img" aria-label={title} data-logo={logo}>
       <defs>
         <linearGradient id={`${id}blue`} x1="0.6" y1="1" x2="0.4" y2="0">
           <stop offset="0" stopColor="#039" />
@@ -193,7 +340,7 @@ export default function PartyLogo({ title, game, className = "" }: PartyLogoProp
           <stop offset="1" stopColor="#ffeb00" />
         </linearGradient>
       </defs>
-      {game ? art[game] : <Oval id={id} />}
+      {logo ? art[logo] : <Oval id={id} />}
       <g transform={`rotate(-4.3 ${x} ${y})`} fontFamily="C059" fontWeight="700" textAnchor="middle">
         {lines.map((line, i) => {
           const size = Math.min(maxSize, width / (line.length * 0.62));

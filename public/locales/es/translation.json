@@ -386,6 +386,7 @@
   "Remove photo": "Quitar foto",
   "This picture cannot be used": "Esta imagen no se puede usar",
   "Upload photo": "Subir foto",
+  "Hide the price from me until the reveal": "Ocultarme el precio hasta que se revele",
   "errors": {
     "room_not_found": "Sala no encontrada",
     "host_quit": "El anfitrión abandonó el juego",

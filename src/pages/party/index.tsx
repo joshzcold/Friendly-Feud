@@ -44,6 +44,7 @@ export default function PartyPage() {
           <header className="flex items-center justify-between gap-3">
             <PartyLogo
               game={state.game}
+              cards={state.game === "price" ? state.view.cards : ""}
               title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")}
               className={css.phoneLogo}
             />

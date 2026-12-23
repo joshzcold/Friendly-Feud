@@ -23,12 +23,19 @@ export const partyGames: { id: PartyGameId; title: string; blurb: string }[] = [
 export const cardGames = [
   {
     pack: "price-magic",
+    cards: "magic",
     icon: WandSparkles,
     subtitle: "Magic: The Gathering",
     blurb: "Guess what real Magic cards sell for",
   },
-  { pack: "price-pokemon", icon: Zap, subtitle: "Pokémon", blurb: "Guess what real Pokémon cards sell for" },
-];
+  {
+    pack: "price-pokemon",
+    cards: "pokemon",
+    icon: Zap,
+    subtitle: "Pokémon",
+    blurb: "Guess what real Pokémon cards sell for",
+  },
+] as const;
 
 export const pricePacks = [
   { id: "price", title: "Household items" },

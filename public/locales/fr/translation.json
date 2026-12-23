@@ -385,6 +385,7 @@
   "Remove photo": "Retirer la photo",
   "This picture cannot be used": "Cette image ne peut pas être utilisée",
   "Upload photo": "Importer une photo",
+  "Hide the price from me until the reveal": "Me cacher le prix jusqu'à la révélation",
   "errors": {
     "room_not_found": "Salle introuvable",
     "host_quit": "L'hôte a quitté la partie",

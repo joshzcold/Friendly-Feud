@@ -34,7 +34,7 @@ function HostTile({ id, card, onHost }: HostTileProps) {
       className="flex flex-col items-center gap-3 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 text-center text-foreground shadow-sm hover:shadow-lg"
       onClick={() => onHost(id, card?.pack)}
     >
-      <PartyLogo game={id} title={t(game.title)} className="w-full max-w-64" />
+      <PartyLogo game={id} cards={card?.cards} title={t(game.title)} className="w-full max-w-64" />
       {card && (
         <b className="flex items-center gap-2 rounded-full bg-primary-700 px-4 py-1 text-white">
           <card.icon size={18} aria-hidden="true" />
@@ -122,14 +122,14 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
       <section>
         <h2 className="mb-3 text-center text-2xl text-foreground">{t("Or host a game")}</h2>
         <div className="grid gap-4 md:grid-cols-3">
-          <HostTile id="price" onHost={onHost} />
-          {cardGames.map((card) => (
-            <HostTile key={card.pack} id="price" card={card} onHost={onHost} />
+          {partyGames.map(({ id }) => (
+            <HostTile key={id} id={id} onHost={onHost} />
           ))}
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <HostTile id="wheel" onHost={onHost} />
-          <HostTile id="quarry" onHost={onHost} />
+          {cardGames.map((card) => (
+            <HostTile key={card.pack} id="price" card={card} onHost={onHost} />
+          ))}
         </div>
         <Link
           id="partyCreate"

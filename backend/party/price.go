@@ -24,7 +24,10 @@ type product struct {
 	Price float64 `json:"price"`
 }
 
-func (p product) cents() int { return int(math.Round(p.Price * 100)) }
+// wholeUnits rounds up, so 34.99 plays as 35.
+func wholeUnits(cents int) int { return (cents + 99) / 100 * 100 }
+
+func (p product) cents() int { return wholeUnits(int(math.Round(p.Price * 100))) }
 
 type priceResult struct {
 	ID     string `json:"id"`
@@ -36,12 +39,30 @@ type priceResult struct {
 type price struct {
 	currency string
 	credit   string
+	cards    string // "magic" or "pokemon" when every product is such a card
 	products []product
 	pictures map[string]picture
 	index    int
 	phase    string // ready, guess, reveal, done
 	guesses  map[string]int
 	results  []priceResult
+	// hideFromHost lets the host guess along, so it outlives a change of pack.
+	hideFromHost bool
+}
+
+func cardKind(products []product) string {
+	kind := ""
+	for i, item := range products {
+		if !cardRef.MatchString(item.Card) {
+			return ""
+		}
+		found, _, _ := strings.Cut(item.Card, ":")
+		if i > 0 && found != kind {
+			return ""
+		}
+		kind = found
+	}
+	return kind
 }
 
 func (p *price) Load(pack []byte) error {
@@ -89,13 +110,14 @@ func (p *price) Load(pack []byte) error {
 		item.Image = secret()
 		pictures[item.Image] = pic
 	}
+	cards := cardKind(data.Products)
 	if data.Rounds > 0 {
 		rand.Shuffle(len(data.Products), func(i, j int) {
 			data.Products[i], data.Products[j] = data.Products[j], data.Products[i]
 		})
 		data.Products = data.Products[:data.Rounds]
 	}
-	*p = price{currency: data.Currency, credit: data.Credit, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}}
+	*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}}
 	return nil
 }
 
@@ -154,6 +176,15 @@ func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 		}
 		p.goTo(p.index + 1)
 		return nil
+	case who.Role == RoleHost && move == "hide_price":
+		var in struct {
+			Hidden bool `json:"hidden"`
+		}
+		if err := decode(payload, &in); err != nil {
+			return err
+		}
+		p.hideFromHost = in.Hidden
+		return nil
 	case who.Role == RoleHost && move == "reveal" && p.phase == "guess":
 		p.reveal(t)
 		return nil
@@ -170,7 +201,7 @@ func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 		if _, locked := p.guesses[who.ID]; locked {
 			return errNotAllowed
 		}
-		p.guesses[who.ID] = in.Cents
+		p.guesses[who.ID] = wholeUnits(in.Cents)
 		t.cue("lock")
 		return nil
 	}
@@ -190,14 +221,17 @@ func (p *price) View(t *Table, who Actor) any {
 	}
 	view := map[string]any{
 		"phase": p.phase, "number": p.index + 1, "total": len(p.products),
-		"currency": p.currency, "credit": p.credit, "locked": locked, "results": p.results,
+		"currency": p.currency, "credit": p.credit, "cards": p.cards, "locked": locked, "results": p.results,
 	}
 	if p.index >= 0 {
 		item := p.products[p.index]
 		view["product"] = map[string]string{"name": item.Name, "blurb": item.Blurb, "icon": item.Icon, "image": item.Image}
-		if who.Role == RoleHost || p.phase == "reveal" {
+		if p.phase == "reveal" || (who.Role == RoleHost && !p.hideFromHost) {
 			view["cents"] = item.cents()
 		}
+	}
+	if who.Role == RoleHost {
+		view["hideFromHost"] = p.hideFromHost
 	}
 	if guess, ok := p.guesses[who.ID]; ok && who.Role == RolePlayer {
 		view["myGuess"] = guess
