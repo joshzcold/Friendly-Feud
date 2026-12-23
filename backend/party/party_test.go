@@ -1,9 +1,15 @@
 package party
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -346,11 +352,151 @@ func TestHostCanJumpBetweenRounds(t *testing.T) {
 	}
 }
 
-func TestWheelOpenedInEmptyRoomWaitsForPlayer(t *testing.T) {
+func TestWheelHostCanPlayInEmptyRoom(t *testing.T) {
 	table := seats()
 	w := newWheel(t, table)
-	rejects(t, w.Apply(table, host, "spin", nil))
+	rejects(t, w.Apply(table, Actor{Role: RoleBoard}, "spin", nil))
+	must(t, w.Apply(table, host, "spin", nil))
+	w.spin(table, 0)
+	must(t, w.Apply(table, host, "letter", raw(map[string]string{"letter": "B"})))
+	if !w.used['B'] || w.phase != "spin" {
+		t.Fatal("the host's letter should be marked")
+	}
 	table.Players = seats("a").Players
 	w.PlayerJoined(table, "a")
 	must(t, w.Apply(table, player("a"), "spin", nil))
+}
+
+func TestPriceCardPacks(t *testing.T) {
+	for _, name := range []string{"price-magic", "price-pokemon"} {
+		pack, err := Pack(name)
+		must(t, err)
+		p := &price{}
+		must(t, p.Load(pack))
+		if len(p.products) != 10 || p.credit == "" {
+			t.Fatalf("%s: expected ten random cards and a credit, got %d", name, len(p.products))
+		}
+		seen := map[string]bool{}
+		for _, card := range p.products {
+			seen[card.Name+card.Blurb] = true
+		}
+		if len(seen) != 10 {
+			t.Fatalf("%s repeats a card", name)
+		}
+	}
+	rejects(t, (&price{}).Load([]byte(`{"rounds":2,"products":[{"name":"x","price":1}]}`)))
+}
+
+func TestPickPackStaysWithinTheGame(t *testing.T) {
+	engine, err := newEngine("price")
+	must(t, err)
+	room := &Room{game: "price", pack: "price", engine: engine}
+	must(t, room.act(host, inbound{Action: "pick_pack", Pack: "price-magic"}))
+	rejects(t, room.act(player("a"), inbound{Action: "pick_pack", Pack: "price"}))
+	for _, name := range []string{"", "wheel", "price-nope", "price-../wheel"} {
+		rejects(t, room.act(host, inbound{Action: "pick_pack", Pack: name}))
+	}
+	if room.pack != "price-magic" {
+		t.Fatalf("a rejected pack should change nothing, got %q", room.pack)
+	}
+}
+
+func dataURL(data []byte) string {
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+}
+
+func pngOf(size int) []byte {
+	return append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, size-8)...)
+}
+
+func picturePack(images ...string) []byte {
+	products := []map[string]any{}
+	for i, image := range images {
+		products = append(products, map[string]any{"name": fmt.Sprint("item", i), "price": 5, "image": image})
+	}
+	return raw(map[string]any{"products": products})
+}
+
+func TestPricePictures(t *testing.T) {
+	for name, data := range map[string][]byte{
+		"png at the limit": pngOf(maxPictureBytes), "gif": []byte("GIF89a..."), "jpeg": []byte("\xff\xd8\xff\xdb..."),
+	} {
+		if err := (&price{}).Load(picturePack(dataURL(data))); err != nil {
+			t.Errorf("%s was rejected", name)
+		}
+	}
+	for name, image := range map[string]string{
+		"too large":  dataURL(pngOf(maxPictureBytes + 1)),
+		"webp":       dataURL([]byte("RIFF....WEBPVP8 ")),
+		"svg":        dataURL([]byte("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>")),
+		"web link":   "https://example.com/a.png",
+		"not base64": "data:image/png;base64,???",
+	} {
+		if (&price{}).Load(picturePack(dataURL(pngOf(20)), image)) == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func TestHostUploadsPicturesAndPlayersFetchThem(t *testing.T) {
+	server := NewServer(Config{RoomTimeout: time.Hour})
+	mux := http.NewServeMux()
+	server.Register(mux)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	hostConn, guest := dial(t, ts.URL), dial(t, ts.URL)
+	hostConn.send(map[string]any{"action": "host_room", "game": "price"})
+	code := hostConn.until(action("session"))["room"].(string)
+	guest.send(map[string]any{"action": "join_room", "room": code, "name": "Ann"})
+	guest.until(action("session"))
+
+	big := pngOf(maxPictureBytes)
+	pack := picturePack(dataURL(big), dataURL(big), dataURL(big), dataURL(big))
+	hostConn.send(map[string]any{"action": "load_pack", "payload": json.RawMessage(pack)})
+	hostConn.send(map[string]any{"action": "move", "move": "next"})
+	var id string
+	guest.until(func(m map[string]any) bool {
+		state, _ := m["state"].(map[string]any)
+		view, _ := state["view"].(map[string]any)
+		product, _ := view["product"].(map[string]any)
+		id, _ = product["image"].(string)
+		return product["name"] == "item0"
+	})
+
+	fetch := func(path string) (*http.Response, []byte) {
+		res, err := http.Get(ts.URL + "/api/party/pictures/" + path)
+		must(t, err)
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		must(t, err)
+		return res, body
+	}
+	res, body := fetch(code + "/" + id)
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !bytes.Equal(body, big) {
+		t.Fatalf("got %d %s, %d bytes", res.StatusCode, res.Header.Get("Content-Type"), len(body))
+	}
+	if res, _ := fetch(code + "/wrong"); res.StatusCode != 404 {
+		t.Fatalf("got %d", res.StatusCode)
+	}
+
+	// The server may hang up before the whole message is written, so a failed write is fine here.
+	_ = guest.ws.WriteJSON(map[string]any{"action": "move", "move": strings.Repeat("a", maxMessageSize)})
+	guest.ws.SetReadDeadline(time.Now().Add(3 * time.Second))
+	for {
+		_, _, err := guest.ws.ReadMessage()
+		if err == nil {
+			continue
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatal("players should be cut off at the lower limit")
+		}
+		break
+	}
+
+	hostConn.send(map[string]any{"action": "quit"})
+	hostConn.until(action("quit"))
+	if res, _ := fetch(code + "/" + id); res.StatusCode != 404 {
+		t.Fatal("pictures should go away with the room")
+	}
 }

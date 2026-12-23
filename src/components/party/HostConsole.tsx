@@ -2,11 +2,26 @@ import ControlButton from "@/components/Admin/ControlButton";
 import Panel from "@/components/Admin/Panel";
 import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
 import { ERROR_CODES } from "@/i18n/errorCodes";
-import { partyGames } from "@/lib/party/games";
+import { CardKind, cardKinds, RANDOM_CARDS, randomCards } from "@/lib/party/cards";
+import { pricePacks } from "@/lib/party/games";
+import { MAX_PACK_BYTES } from "@/lib/party/packs";
 import { neutralButtonClass, panelButtonClass } from "@/lib/party/styles";
 import { GameTheme } from "@/types/game";
 import { PartyState, SendMove } from "@/types/party";
-import { Download, FolderOpen, LogOut, Minus, MonitorPlay, Plus, RotateCcw, Users, UserX } from "lucide-react";
+import {
+  Dices,
+  Download,
+  FolderOpen,
+  LogOut,
+  Minus,
+  MonitorPlay,
+  PencilRuler,
+  Plus,
+  RotateCcw,
+  Tag,
+  Users,
+  UserX,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import { ChangeEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +30,6 @@ import { GameBoard, GameControls } from "./GameStage";
 import css from "./party.module.css";
 import RoundNav from "./RoundNav";
 
-const MAX_PACK_BYTES = 900 * 1024;
 const smallButton = "rounded-lg border-2 p-1.5 text-foreground";
 
 interface HostConsoleProps {
@@ -28,7 +42,18 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const [themeState, setThemeState] = useState<GameTheme>({ settings: { theme: theme || "default" } });
+  const [dealing, setDealing] = useState(false);
   const players = state.players ?? [];
+
+  const dealRandom = async (kind: CardKind) => {
+    setDealing(true);
+    try {
+      send({ action: "load_pack", payload: await randomCards(kind, RANDOM_CARDS) });
+    } catch {
+      toast.error(t("Card lookup is not working right now"));
+    }
+    setDealing(false);
+  };
 
   const loadPack = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
@@ -46,26 +71,11 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
   return (
     <div className="flex flex-col gap-3 p-3">
       <header className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-secondary-500 bg-secondary-200 px-4 py-2 shadow-sm lg:flex-row">
-        <div className="flex flex-row flex-wrap items-center justify-center gap-4">
-          <div className="flex flex-col items-center rounded-xl bg-primary-700 px-5 py-2 text-white shadow">
-            <span className="text-xs font-semibold uppercase tracking-widest opacity-80">{t("Room Code")}</span>
-            <span id="partyRoomCode" className="text-5xl font-black uppercase leading-none tracking-wider">
-              {state.room}
-            </span>
-          </div>
-          <select
-            id="partySwitch"
-            aria-label={t("Game")}
-            className="rounded-xl border-2 border-secondary-700 bg-secondary-300 px-4 py-2.5 font-semibold text-foreground"
-            value={state.game}
-            onChange={(e) => send({ action: "switch_game", game: e.target.value })}
-          >
-            {partyGames.map((game) => (
-              <option key={game.id} value={game.id}>
-                {t(game.title)}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-col items-center rounded-xl bg-primary-700 px-5 py-2 text-white shadow">
+          <span className="text-xs font-semibold uppercase tracking-widest opacity-80">{t("Room Code")}</span>
+          <span id="partyRoomCode" className="text-5xl font-black uppercase leading-none tracking-wider">
+            {state.room}
+          </span>
         </div>
         <nav className="flex flex-row flex-wrap items-center justify-center gap-2">
           <ThemeSwitcher game={themeState} setGame={setThemeState} send={() => {}} />
@@ -97,6 +107,36 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
           <Panel id="partyControls" className="empty:hidden">
             <GameControls key={state.game} state={state} move={move} />
           </Panel>
+          {state.game === "price" && (
+            <Panel icon={<Tag size={20} />} title={t("What to price")}>
+              <div className="flex flex-row flex-wrap gap-2">
+                {pricePacks.map((pack) => (
+                  <ControlButton
+                    key={pack.id}
+                    id={`pack-${pack.id}`}
+                    size="sm"
+                    active={state.pack === pack.id}
+                    aria-pressed={state.pack === pack.id}
+                    onClick={() => send({ action: "pick_pack", pack: pack.id })}
+                  >
+                    {t(pack.title)}
+                  </ControlButton>
+                ))}
+                {cardKinds.map(({ id, randomTitle }) => (
+                  <ControlButton
+                    key={id}
+                    id={`random-${id}`}
+                    size="sm"
+                    icon={<Dices size={16} />}
+                    disabled={dealing}
+                    onClick={() => dealRandom(id)}
+                  >
+                    {t(randomTitle)}
+                  </ControlButton>
+                ))}
+              </div>
+            </Panel>
+          )}
           <Panel
             icon={<Users size={20} />}
             title={<span className="capitalize">{`${t("players")} (${t("number", { count: players.length })})`}</span>}
@@ -153,7 +193,20 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
               {t("Download the example, edit it and load it back")}
             </p>
             <div className="flex flex-col gap-2">
-              <a className={neutralButtonClass} href={`/api/party/packs/${state.game}`} download={`${state.game}.json`}>
+              <a
+                id="partyCreate"
+                className={neutralButtonClass}
+                href={`/party/create?game=${state.game}`}
+                target="_blank"
+              >
+                <PencilRuler size={18} />
+                {t("Create New Game")}
+              </a>
+              <a
+                className={neutralButtonClass}
+                href={`/api/party/packs/${state.pack || state.game}`}
+                download={`${state.pack || state.game}.json`}
+              >
                 <Download size={18} />
                 {t("Download example")}
               </a>

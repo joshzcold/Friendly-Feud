@@ -31,9 +31,11 @@ export interface PriceView {
   number: number;
   total: number;
   currency: string;
+  credit: string;
   locked: string[];
   results: { id: string; cents: number; points: number; bonus: boolean }[] | null;
-  product?: { name: string; blurb: string; icon: string };
+  /** `image` is the id of an uploaded picture, or empty to show the emoji. */
+  product?: { name: string; blurb: string; icon: string; image: string };
   cents?: number;
   myGuess?: number;
 }
@@ -66,6 +68,8 @@ export interface QuarryView {
 
 interface PartyStateBase {
   room: string;
+  /** The built-in pack in play, or empty for the host's own file. */
+  pack: string;
   role: PartyRole;
   you: string;
   players: PartyPlayer[] | null;
@@ -79,12 +83,14 @@ export interface PartySession {
   room: string;
   id: string;
   token: string;
+  role: PartyRole;
 }
 
 export type SendMove = (move: string, payload?: Record<string, unknown>) => void;
 
 export interface GameViewProps<View> {
   view: View;
+  room: string;
   role: PartyRole;
   you: string;
   players: PartyPlayer[];

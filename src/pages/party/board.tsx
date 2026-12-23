@@ -73,7 +73,7 @@ export default function PartyBoardPage() {
       {!state && <p className="p-8 text-center text-3xl text-foreground">{t("This window needs an open room")}</p>}
       {state && showTitle && (
         <div className="title-page-background flex h-screen flex-col items-center justify-center gap-[3vh] overflow-y-auto bg-gradient-to-t from-primary-900 via-primary-200 to-primary-900 p-5">
-          <PartyLogo title={title} className="min-h-24 w-full max-w-5xl shrink" />
+          <PartyLogo game={state.game} title={title} className="min-h-24 w-full max-w-5xl shrink" />
           <RoomCode code={state.room} />
           <ul className="flex flex-wrap justify-center gap-2">
             {players.map((player) => (

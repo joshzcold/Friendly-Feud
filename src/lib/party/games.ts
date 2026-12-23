@@ -1,4 +1,5 @@
 import { PartyGameId } from "@/types/party";
+import { WandSparkles, Zap } from "lucide-react";
 
 export const partyGames: { id: PartyGameId; title: string; blurb: string }[] = [
   {
@@ -16,4 +17,21 @@ export const partyGames: { id: PartyGameId; title: string; blurb: string }[] = [
     title: "Quiz Quarry",
     blurb: "Pick a topic, dig for gems and buzz in with the answer",
   },
+];
+
+/** Ways to host The Price is Close with trading cards. */
+export const cardGames = [
+  {
+    pack: "price-magic",
+    icon: WandSparkles,
+    subtitle: "Magic: The Gathering",
+    blurb: "Guess what real Magic cards sell for",
+  },
+  { pack: "price-pokemon", icon: Zap, subtitle: "Pokémon", blurb: "Guess what real Pokémon cards sell for" },
+];
+
+export const pricePacks = [
+  { id: "price", title: "Household items" },
+  { id: "price-magic", title: "Magic cards" },
+  { id: "price-pokemon", title: "Pokémon cards" },
 ];

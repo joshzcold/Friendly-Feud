@@ -1,7 +1,7 @@
 import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { ERROR_CODES } from "@/i18n/errorCodes";
-import { partyGames } from "@/lib/party/games";
+import { cardGames, partyGames } from "@/lib/party/games";
 import { inputClass } from "@/lib/party/styles";
 import { GameTheme } from "@/types/game";
 import { PartyGameId } from "@/types/party";
@@ -13,11 +13,40 @@ import { toast } from "sonner";
 import PartyLogo from "./PartyLogo";
 
 interface LobbyProps {
-  onHost: (game: PartyGameId) => void;
+  previousRoom: string;
+  onReturn: () => void;
+  onHost: (game: PartyGameId, pack?: string) => void;
   onJoin: (room: string, name: string) => void;
 }
 
-export default function Lobby({ onHost, onJoin }: LobbyProps) {
+interface HostTileProps {
+  id: PartyGameId;
+  card?: (typeof cardGames)[number];
+  onHost: LobbyProps["onHost"];
+}
+
+function HostTile({ id, card, onHost }: HostTileProps) {
+  const { t } = useTranslation();
+  const game = partyGames.find((entry) => entry.id === id)!;
+  return (
+    <button
+      id={`host-${card?.pack ?? id}`}
+      className="flex flex-col items-center gap-3 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 text-center text-foreground shadow-sm hover:shadow-lg"
+      onClick={() => onHost(id, card?.pack)}
+    >
+      <PartyLogo game={id} title={t(game.title)} className="w-full max-w-64" />
+      {card && (
+        <b className="flex items-center gap-2 rounded-full bg-primary-700 px-4 py-1 text-white">
+          <card.icon size={18} aria-hidden="true" />
+          {t(card.subtitle)}
+        </b>
+      )}
+      <span>{t(card?.blurb ?? game.blurb)}</span>
+    </button>
+  );
+}
+
+export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const [themeState, setThemeState] = useState<GameTheme>({ settings: { theme: theme || "default" } });
@@ -47,6 +76,15 @@ export default function Lobby({ onHost, onJoin }: LobbyProps) {
       <h1>
         <PartyLogo title={t("Party games")} className="mx-auto w-full max-w-md" />
       </h1>
+      {previousRoom && (
+        <button
+          id="partyReturn"
+          className="rounded-md bg-secondary-300 p-3 text-xl text-foreground shadow-md hover:shadow-lg"
+          onClick={onReturn}
+        >
+          {t("Return to room {{room}}", { room: previousRoom })}
+        </button>
+      )}
       <form className="flex flex-col gap-5" onSubmit={join}>
         <label className="flex flex-col">
           <span className="px-2 uppercase text-foreground">{t("room code")}</span>
@@ -84,18 +122,22 @@ export default function Lobby({ onHost, onJoin }: LobbyProps) {
       <section>
         <h2 className="mb-3 text-center text-2xl text-foreground">{t("Or host a game")}</h2>
         <div className="grid gap-4 md:grid-cols-3">
-          {partyGames.map((game) => (
-            <button
-              key={game.id}
-              id={`host-${game.id}`}
-              className="flex flex-col items-center gap-3 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 text-center text-foreground shadow-sm hover:shadow-lg"
-              onClick={() => onHost(game.id)}
-            >
-              <PartyLogo title={t(game.title)} className="w-full max-w-64" />
-              <span>{t(game.blurb)}</span>
-            </button>
+          <HostTile id="price" onHost={onHost} />
+          {cardGames.map((card) => (
+            <HostTile key={card.pack} id="price" card={card} onHost={onHost} />
           ))}
         </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <HostTile id="wheel" onHost={onHost} />
+          <HostTile id="quarry" onHost={onHost} />
+        </div>
+        <Link
+          id="partyCreate"
+          href="/party/create"
+          className="mt-4 block rounded-md bg-secondary-300 p-3 text-center text-xl text-foreground shadow-md hover:shadow-lg"
+        >
+          {t("Create New Game")}
+        </Link>
       </section>
     </div>
   );

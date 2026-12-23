@@ -77,16 +77,16 @@ export function WheelBoard({ view, players }: GameViewProps<WheelView>) {
     if (shown.phase === "ready") return t("Waiting for the host to start");
     if (shown.phase === "done") return t("That was the last puzzle");
     if (shown.phase === "solved") {
-      return shown.winner ? t("{{name}} solved it", { name: nameOf(shown.winner) }) : t("Nobody solved this one");
+      if (shown.winner) return t("{{name}} solved it", { name: nameOf(shown.winner) });
+      return shown.event === "solved" ? t("The host solved it") : t("Nobody solved this one");
     }
-    if (shown.phase === "guess") {
+    if (shown.phase === "guess" && shown.turn) {
       return t("{{name}} guesses a letter for {{points}}", {
         name: nameOf(shown.turn),
         points: wedge.value * (shown.double ? 2 : 1),
       });
     }
-    if (!shown.turn) return t("No players yet");
-    const turn = t("{{name}} to spin", { name: nameOf(shown.turn) });
+    const turn = shown.turn ? t("{{name}} to spin", { name: nameOf(shown.turn) }) : t("No players yet");
     const events: Partial<Record<WheelView["event"], string>> = {
       miss: t("No match"),
       slip: t("Slip, turn lost"),
@@ -137,7 +137,7 @@ export function WheelControls({ view, role, you, move }: GameViewProps<WheelView
   const [solution, setSolution] = useState("");
   const host = role === "host";
   const playing = shown.phase === "spin" || shown.phase === "guess";
-  const canAct = playing && !spinning && shown.turn !== "" && (host || shown.turn === you);
+  const canAct = playing && !spinning && (host || shown.turn === you);
 
   const solve = (event: FormEvent) => {
     event.preventDefault();

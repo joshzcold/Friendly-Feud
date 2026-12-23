@@ -1,6 +1,7 @@
 import ControlButton from "@/components/Admin/ControlButton";
 import { inputClass, secretClass } from "@/lib/party/styles";
 import { GameViewProps, PriceView } from "@/types/party";
+import Image from "next/image";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,9 +16,11 @@ function useMoney(currency: string) {
     );
 }
 
-export function PriceBoard({ view, role, players }: GameViewProps<PriceView>) {
+export function PriceBoard({ view, room, role, players }: GameViewProps<PriceView>) {
   const { t } = useTranslation();
   const money = useMoney(view.currency);
+  const [brokenPhoto, setBrokenPhoto] = useState("");
+  const photo = view.product?.image !== brokenPhoto && view.product?.image;
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name;
   const revealed = view.phase === "reveal";
   const idle = { ready: t("Waiting for the host to start"), done: t("That was the last item") };
@@ -44,10 +47,25 @@ export function PriceBoard({ view, role, players }: GameViewProps<PriceView>) {
       </BoardTop>
       <div className={css.board}>
         <div className={`${css.frame} ${css.priceFrame}`}>
-          <div className={`${css.slot} ${css.open} ${css.product}`}>
-            <span className={css.productIcon} aria-hidden="true">
-              {view.product?.icon || "📦"}
-            </span>
+          <div className={`${css.slot} ${css.open} ${css.product}`} data-photo={Boolean(photo)}>
+            {photo ? (
+              <span className={css.productPhoto}>
+                <Image
+                  key={photo}
+                  id="productPhoto"
+                  src={`/api/party/pictures/${room}/${photo}`}
+                  alt=""
+                  fill
+                  unoptimized
+                  priority
+                  onError={() => setBrokenPhoto(photo)}
+                />
+              </span>
+            ) : (
+              <span className={css.productIcon} aria-hidden="true">
+                {view.product?.icon || "📦"}
+              </span>
+            )}
             <div className={css.productText}>
               <h2>{view.product?.name}</h2>
               <p>{view.product?.blurb}</p>
@@ -78,6 +96,7 @@ export function PriceBoard({ view, role, players }: GameViewProps<PriceView>) {
           </ol>
         </div>
       </div>
+      {view.credit && <p className={css.credit}>{view.credit}</p>}
     </div>
   );
 }

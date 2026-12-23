@@ -11,18 +11,47 @@ const LOST_ROOM_CODES: string[] = [ERROR_CODES.ROOM_NOT_FOUND, ERROR_CODES.PLAYE
 
 type Message = Record<string, unknown> & { action: string };
 
-function readSession(): PartySession | null {
+type StorageName = "sessionStorage" | "localStorage";
+
+// Merely reading window.localStorage throws when the browser blocks site data, so every access is guarded.
+function readSession(storage: StorageName): PartySession | null {
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+    return JSON.parse(window[storage].getItem(SESSION_KEY) ?? "null");
   } catch {
     return null;
   }
 }
 
+function writeSession(storage: StorageName, session: PartySession | null) {
+  try {
+    if (session) window[storage].setItem(SESSION_KEY, JSON.stringify(session));
+    else window[storage].removeItem(SESSION_KEY);
+  } catch {
+    // The game still works without storage, it just cannot be resumed after a reload.
+  }
+}
+
+// Each tab keeps its own seat, so one browser can host and play. One seat is also kept for returning in a new tab.
+function saveSession(session: PartySession) {
+  writeSession("sessionStorage", session);
+  const kept = readSession("localStorage");
+  const wouldReplaceHost = kept?.role === "host" && kept.room === session.room && session.role !== "host";
+  if (!wouldReplaceHost) writeSession("localStorage", session);
+}
+
+function forgetSession(token: unknown) {
+  for (const storage of ["sessionStorage", "localStorage"] as const) {
+    if (readSession(storage)?.token === token) writeSession(storage, null);
+  }
+}
+
+const lastRoom = () => readSession("localStorage")?.room ?? "";
+
 export function useParty() {
   const { t } = useTranslation();
   const [state, setState] = useState<PartyState | null>(null);
   const [connected, setConnected] = useState(true);
+  const [previousRoom, setPreviousRoom] = useState(lastRoom);
   const socket = useRef<WebSocket | null>(null);
   const rejoin = useRef<Message | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -49,17 +78,19 @@ export function useParty() {
       if (data.action === "state") {
         setState(data.state);
       } else if (data.action === "session") {
-        const session: PartySession = { room: data.room, id: data.id, token: data.token };
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        rejoin.current = { action: "get_back_in", ...session };
+        const session: PartySession = { room: data.room, id: data.id, token: data.token, role: data.role };
+        saveSession(session);
+        rejoin.current = { action: "get_back_in", room: session.room, id: session.id, token: session.token };
       } else if (data.action === "quit") {
-        if (rejoin.current?.action === "get_back_in") localStorage.removeItem(SESSION_KEY);
+        if (rejoin.current?.action === "get_back_in") forgetSession(rejoin.current.token);
+        setPreviousRoom(lastRoom());
         rejoin.current = null;
         setState(null);
       } else if (data.action === "error") {
         toast.error(translate.current(data.code));
         if (LOST_ROOM_CODES.includes(data.code) && message.action === "get_back_in") {
-          localStorage.removeItem(SESSION_KEY);
+          forgetSession(message.token);
+          setPreviousRoom(lastRoom());
           rejoin.current = null;
           setState(null);
         }
@@ -85,12 +116,16 @@ export function useParty() {
     }
   }, []);
 
-  const resume = useCallback(() => {
-    const session = readSession();
-    if (!session?.token) return;
-    rejoin.current = { action: "get_back_in", ...session };
-    enter(rejoin.current);
-  }, [enter]);
+  const resume = useCallback(
+    (fromOtherTab = false) => {
+      const session = readSession(fromOtherTab ? "localStorage" : "sessionStorage");
+      setPreviousRoom(lastRoom());
+      if (!session?.token) return;
+      rejoin.current = { action: "get_back_in", room: session.room, id: session.id, token: session.token };
+      enter(rejoin.current);
+    },
+    [enter]
+  );
 
   useEffect(
     () => () => {
@@ -102,5 +137,5 @@ export function useParty() {
     []
   );
 
-  return { state, connected, enter, send, resume };
+  return { state, connected, previousRoom, enter, send, resume };
 }

@@ -279,7 +279,11 @@ This lock prevents race conditions when accessing memory in asynchronous gorouti
 - `server.go` handles rooms, roles, reconnects and the `/api/party/ws` websocket.
 - `engine.go` defines the `Engine` interface and the list of games.
 - `wheel.go`, `price.go` and `quarry.go` hold the rules of each game.
-- `packs/*.json` is the built-in content, compiled into the binary.
+- `packs/*.json` is the built-in content, compiled into the binary. `<game>.json` is the default and `<game>-<name>.json` is an extra pack.
+- A price pack can set `rounds` to play that many random products, and `credit` to show where its prices come from.
+- `scripts/update_card_packs.py` refreshes the prices in the Magic and Pokémon packs and the Magic search index.
+- `cards.go` looks up trading cards. A product's `card`, such as `magic:195297`, decides its picture, and only known cards are fetched.
+- `PARTY_LIVE_CARDS=1 go test ./party -run LiveCards -v` checks every card picture against the real sites.
 
 To add a game:
 

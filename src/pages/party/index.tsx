@@ -15,7 +15,7 @@ const MAX_PHONE_SCORES = 3;
 
 export default function PartyPage() {
   const { t } = useTranslation();
-  const { state, connected, enter, send, resume } = useParty();
+  const { state, connected, previousRoom, enter, send, resume } = useParty();
   const move: SendMove = (name, payload) => send({ action: "move", move: name, payload });
 
   useEffect(() => resume(), [resume]);
@@ -32,7 +32,9 @@ export default function PartyPage() {
       {!connected && <p className={css.offline}>{t("Reconnecting")}</p>}
       {!state && (
         <Lobby
-          onHost={(game) => enter({ action: "host_room", game })}
+          previousRoom={previousRoom}
+          onReturn={() => resume(true)}
+          onHost={(game, pack) => enter({ action: "host_room", game, pack })}
           onJoin={(room, name) => enter({ action: "join_room", room, name })}
         />
       )}
@@ -41,6 +43,7 @@ export default function PartyPage() {
         <div className={`${css.phone} mx-auto flex max-w-3xl flex-col gap-4 p-3`}>
           <header className="flex items-center justify-between gap-3">
             <PartyLogo
+              game={state.game}
               title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")}
               className={css.phoneLogo}
             />

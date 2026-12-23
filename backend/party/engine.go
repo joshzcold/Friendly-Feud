@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"strings"
 )
 
 type Role string
@@ -49,20 +50,37 @@ var engines = map[string]func() Engine{
 //go:embed packs/*.json
 var packFiles embed.FS
 
-// Pack returns the built-in content for a game.
-func Pack(game string) ([]byte, error) {
-	if _, ok := engines[game]; !ok {
+// Pack returns built-in content by file name: a game's own name for its default pack, or "price-magic" for an extra one.
+func Pack(name string) ([]byte, error) {
+	data, err := packFiles.ReadFile("packs/" + name + ".json")
+	if err != nil {
 		return nil, errNoGame
 	}
-	return packFiles.ReadFile("packs/" + game + ".json")
+	return data, nil
+}
+
+// loadBuiltIn only accepts packs that belong to the game.
+func loadBuiltIn(engine Engine, game, name string) error {
+	if name != game && !strings.HasPrefix(name, game+"-") {
+		return errBadInput
+	}
+	pack, err := Pack(name)
+	if err != nil {
+		return err
+	}
+	return engine.Load(pack)
 }
 
 func newEngine(game string) (Engine, error) {
+	create, ok := engines[game]
+	if !ok {
+		return nil, errNoGame
+	}
 	pack, err := Pack(game)
 	if err != nil {
 		return nil, err
 	}
-	engine := engines[game]()
+	engine := create()
 	return engine, engine.Load(pack)
 }
 

@@ -266,6 +266,19 @@
   font-size: 13cqw;
   line-height: 1;
 }
+.product[data-photo="true"] {
+  grid-template-columns: 36cqw minmax(0, 1fr);
+}
+.productPhoto {
+  position: relative;
+  min-height: 30cqw;
+  border-right: 2px solid theme("colors.primary.900");
+  background: white;
+}
+.productPhoto img {
+  padding: 0.8cqw;
+  object-fit: contain;
+}
 .productText {
   display: flex;
   min-width: 0;
@@ -285,6 +298,12 @@
   font-weight: 400;
   line-height: 1.3;
   text-shadow: none;
+}
+.credit {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  opacity: 0.75;
 }
 .rows {
   display: grid;

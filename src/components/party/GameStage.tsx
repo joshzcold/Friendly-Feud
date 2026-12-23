@@ -9,6 +9,7 @@ interface GameProps {
 }
 
 const sharedProps = ({ state, move }: GameProps) => ({
+  room: state.room,
   role: state.role,
   you: state.you,
   players: state.players ?? [],

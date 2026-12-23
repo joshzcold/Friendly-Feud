@@ -22,9 +22,13 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
 
 ## Architecture
 
+- `/party/create` builds and edits packs in the browser. Its checks in `src/lib/party/packs.ts` mirror each `Load`.
 - `/party` is the lobby, host console and phone controller. `/party/board?room=CODE` is the projector window.
 - `/api/party/ws` is the websocket. It is covered by the existing `/api` nginx rule.
 - `/api/party/packs/{game}` downloads the built-in content as a JSON template.
+- `/api/party/pictures/{room}/{id}` serves a photo from an uploaded price pack. Photos sit in the pack as data URLs and
+  follow the Feud logo rules: PNG, JPEG or GIF, up to 2 MB each. A whole pack can be up to 20 MB, and is kept in memory
+  until the room closes or another pack is loaded.
 - The server owns all game state. Clients send moves, and the server decides the outcome.
 - Every client gets a view built for its role, so answers and prices never reach a player's browser early.
 - A game implements the `Engine` interface: `Apply` a move, build a `View`, `Load` a pack, react to `PlayerLeft`.
@@ -47,11 +51,25 @@ Scraping Amazon is not an option: it breaks their terms and breaks often. Their 
 replaced by the Creators API, which needs an approved Associates account. The prototype uses packs instead: a built-in
 list of invented products with example prices, or a JSON file the host uploads. An Amazon importer can later generate the same JSON.
 
+The Magic and Pokémon packs are dated snapshots of TCGplayer market prices, from
+[MTGJSON](https://mtgjson.com) and [TCGdex](https://tcgdex.dev). Refresh them with
+`python3 scripts/update_card_packs.py`, then rebuild the backend. Scryfall is not used because its terms do not allow its data in new games.
+
+Card pictures are not stored in the project. The server fetches them when a card is shown, from Wizards' Gatherer site
+for Magic and from TCGdex for Pokémon, and keeps recent ones in memory. The emoji is shown if a picture is missing. The
+Wizards fan content policy says not to use its content in other games, and no clear permission was found for Pokémon
+art, so check the rights before running this on a public site.
+
+The creator can search for cards or add random ones. Magic search uses `backend/party/cards/magic.json.gz`, which the
+script also refreshes. Pokémon search and prices come live from TCGdex.
+
 ## Status
 
 - [x] Shared room engine, roles, reconnects, host scoring controls
 - [x] Three playable games with host, phone and board views
 - [x] Uploadable content packs
+- [x] In-browser creator that builds, edits and saves packs
+- [x] Magic and Pokémon card packs for The Price is Close
 - [x] Unit tests and an end-to-end test per game
 
 ## Next steps
@@ -59,6 +77,5 @@ list of invented products with example prices, or a JSON file the host uploads. 
 - [ ] Persist party rooms in the sqlite store (they are in memory, so a restart drops them)
 - [ ] Show party rooms in the site admin console
 - [ ] Buzzer latency compensation, as Feud has
-- [ ] In-browser pack editor, and packs in other languages
-- [ ] Product importer, once there is an approved data source
+- [ ] Packs in other languages
 - [ ] Teams

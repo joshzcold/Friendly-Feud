@@ -3,6 +3,7 @@ package party
 import (
 	"encoding/json"
 	"math"
+	"math/rand"
 	"sort"
 	"strings"
 )
@@ -18,6 +19,8 @@ type product struct {
 	Name  string  `json:"name"`
 	Blurb string  `json:"blurb"`
 	Icon  string  `json:"icon"`
+	Image string  `json:"image"` // a data URL in the pack, swapped for a picture id by Load
+	Card  string  `json:"card"`  // a trading card such as "magic:195297", used when there is no image
 	Price float64 `json:"price"`
 }
 
@@ -32,7 +35,9 @@ type priceResult struct {
 
 type price struct {
 	currency string
+	credit   string
 	products []product
+	pictures map[string]picture
 	index    int
 	phase    string // ready, guess, reveal, done
 	guesses  map[string]int
@@ -43,6 +48,8 @@ func (p *price) Load(pack []byte) error {
 	var data struct {
 		Currency string    `json:"currency"`
 		Products []product `json:"products"`
+		Credit   string    `json:"credit"`
+		Rounds   int       `json:"rounds"`
 	}
 	if json.Unmarshal(pack, &data) != nil || len(data.Products) == 0 {
 		return errBadPack
@@ -58,8 +65,43 @@ func (p *price) Load(pack []byte) error {
 	if len(data.Currency) != 3 || strings.ContainsFunc(data.Currency, func(r rune) bool { return r < 'A' || r > 'Z' }) {
 		return errBadPack
 	}
-	*p = price{currency: data.Currency, products: data.Products, index: -1, phase: "ready", guesses: map[string]int{}}
+	if data.Rounds < 0 || data.Rounds > len(data.Products) || len(data.Credit) > 300 {
+		return errBadPack
+	}
+	pictures := map[string]picture{}
+	for i := range data.Products {
+		item := &data.Products[i]
+		var pic picture
+		switch {
+		case item.Image != "":
+			var err error
+			if pic, err = decodePicture(item.Image); err != nil {
+				return err
+			}
+		case cardRef.MatchString(item.Card):
+			pic.card = item.Card
+		case item.Card != "":
+			return errBadPack
+		default:
+			continue
+		}
+		// Random ids keep players from looking up the pictures of later items.
+		item.Image = secret()
+		pictures[item.Image] = pic
+	}
+	if data.Rounds > 0 {
+		rand.Shuffle(len(data.Products), func(i, j int) {
+			data.Products[i], data.Products[j] = data.Products[j], data.Products[i]
+		})
+		data.Products = data.Products[:data.Rounds]
+	}
+	*p = price{currency: data.Currency, credit: data.Credit, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}}
 	return nil
+}
+
+func (p *price) Picture(id string) (picture, bool) {
+	pic, ok := p.pictures[id]
+	return pic, ok
 }
 
 func scoreGuess(guess, actual int) (points int, bonus bool) {
@@ -148,11 +190,11 @@ func (p *price) View(t *Table, who Actor) any {
 	}
 	view := map[string]any{
 		"phase": p.phase, "number": p.index + 1, "total": len(p.products),
-		"currency": p.currency, "locked": locked, "results": p.results,
+		"currency": p.currency, "credit": p.credit, "locked": locked, "results": p.results,
 	}
 	if p.index >= 0 {
 		item := p.products[p.index]
-		view["product"] = map[string]string{"name": item.Name, "blurb": item.Blurb, "icon": item.Icon}
+		view["product"] = map[string]string{"name": item.Name, "blurb": item.Blurb, "icon": item.Icon, "image": item.Image}
 		if who.Role == RoleHost || p.phase == "reveal" {
 			view["cents"] = item.cents()
 		}

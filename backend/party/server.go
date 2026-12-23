@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"log"
 	"math/big"
 	"net/http"
@@ -20,9 +21,11 @@ const (
 	maxPlayers     = 40
 	maxNameLength  = 12
 	maxMessageSize = 1 << 20
-	writeWait      = 10 * time.Second
-	pongWait       = 60 * time.Second
-	pingPeriod     = 50 * time.Second
+	// Hosts upload packs with pictures. The client stops at MAX_PACK_BYTES in src/lib/party/packs.ts, a little lower.
+	maxHostMessageSize = 21 << 20
+	writeWait          = 10 * time.Second
+	pongWait           = 60 * time.Second
+	pingPeriod         = 50 * time.Second
 )
 
 type Config struct {
@@ -32,6 +35,7 @@ type Config struct {
 }
 
 type Server struct {
+	cards    *cardStore
 	cfg      Config
 	upgrader websocket.Upgrader
 	mu       sync.Mutex
@@ -43,6 +47,7 @@ type Room struct {
 	code       string
 	hostToken  string
 	game       string
+	pack       string // built-in pack in play, or "" for an uploaded one
 	engine     Engine
 	table      Table
 	conns      map[*conn]Actor
@@ -61,6 +66,7 @@ type inbound struct {
 	Action  string          `json:"action"`
 	Room    string          `json:"room"`
 	Game    string          `json:"game"`
+	Pack    string          `json:"pack"`
 	Name    string          `json:"name"`
 	ID      string          `json:"id"`
 	Token   string          `json:"token"`
@@ -74,6 +80,7 @@ func NewServer(cfg Config) *Server {
 		cfg:      cfg,
 		upgrader: websocket.Upgrader{CheckOrigin: cfg.CheckOrigin},
 		rooms:    map[string]*Room{},
+		cards:    newCardStore(),
 	}
 }
 
@@ -88,6 +95,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(pack)
 	})
+	mux.HandleFunc("GET /api/party/pictures/{room}/{id}", s.servePicture)
+	s.cards.register(mux)
 	go func() {
 		for range time.Tick(time.Minute) {
 			s.expireRooms(time.Now())
@@ -134,12 +143,17 @@ func (s *Server) expireRooms(now time.Time) {
 	}
 }
 
-func (s *Server) createRoom(game string) (*Room, error) {
+func (s *Server) createRoom(game, pack string) (*Room, error) {
 	engine, err := newEngine(game)
 	if err != nil {
 		return nil, err
 	}
-	room := &Room{hostToken: secret(), game: game, engine: engine, conns: map[*conn]Actor{}, lastActive: time.Now()}
+	if pack == "" {
+		pack = game
+	} else if err := loadBuiltIn(engine, game, pack); err != nil {
+		return nil, err
+	}
+	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, conns: map[*conn]Actor{}, lastActive: time.Now()}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	room.code = newCode()
@@ -180,7 +194,7 @@ func (r *Room) broadcast() {
 		c.push(map[string]any{
 			"action": "state",
 			"state": map[string]any{
-				"room": r.code, "game": r.game, "role": who.Role, "you": who.ID,
+				"room": r.code, "game": r.game, "pack": r.pack, "role": who.Role, "you": who.ID,
 				"players": r.table.Players, "cue": r.table.Cue, "view": r.engine.View(&r.table, who),
 			},
 		})
@@ -201,6 +215,11 @@ func (r *Room) close() {
 func (r *Room) attach(c *conn, who Actor, token string) {
 	r.conns[c] = who
 	c.room = r
+	if who.Role == RoleHost {
+		c.ws.SetReadLimit(maxHostMessageSize)
+	} else {
+		c.ws.SetReadLimit(maxMessageSize)
+	}
 	if p := r.table.player(who.ID); p != nil {
 		p.Connected = true
 		r.engine.PlayerJoined(&r.table, who.ID)
@@ -259,7 +278,7 @@ func (s *Server) enter(c *conn, in inbound) error {
 		if s.cfg.CreationPaused != nil && s.cfg.CreationPaused() {
 			return errPaused
 		}
-		room, err := s.createRoom(in.Game)
+		room, err := s.createRoom(in.Game, in.Pack)
 		if err != nil {
 			return err
 		}
@@ -365,9 +384,17 @@ func (r *Room) act(who Actor, in inbound) error {
 		if err != nil {
 			return err
 		}
-		r.game, r.engine = in.Game, engine
+		r.game, r.pack, r.engine = in.Game, in.Game, engine
+	case "pick_pack":
+		if err := loadBuiltIn(r.engine, r.game, in.Pack); err != nil {
+			return err
+		}
+		r.pack = in.Pack
 	case "load_pack":
-		return r.engine.Load(in.Payload)
+		if err := r.engine.Load(in.Payload); err != nil {
+			return err
+		}
+		r.pack = ""
 	case "adjust_score":
 		if in.Points < -10000 || in.Points > 10000 {
 			return errBadInput
@@ -386,6 +413,17 @@ func (r *Room) act(who Actor, in inbound) error {
 		return errNotAllowed
 	}
 	return nil
+}
+
+// slowReader pushes the deadline back while a message is still arriving, since pongs cannot get through until it ends.
+type slowReader struct {
+	ws      *websocket.Conn
+	message io.Reader
+}
+
+func (r slowReader) Read(p []byte) (int, error) {
+	r.ws.SetReadDeadline(time.Now().Add(pongWait))
+	return r.message.Read(p)
 }
 
 func (s *Server) serveWs(w http.ResponseWriter, r *http.Request) {
@@ -409,7 +447,11 @@ func (s *Server) serveWs(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadDeadline(time.Now().Add(pongWait))
 	ws.SetPongHandler(func(string) error { return ws.SetReadDeadline(time.Now().Add(pongWait)) })
 	for {
-		_, data, err := ws.ReadMessage()
+		_, message, err := ws.NextReader()
+		if err != nil {
+			return
+		}
+		data, err := io.ReadAll(slowReader{ws, message})
 		if err != nil {
 			return
 		}

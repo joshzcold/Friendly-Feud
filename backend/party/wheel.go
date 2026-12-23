@@ -201,8 +201,8 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 			return nil
 		}
 	}
-	// The host can act for the current player, for example when a phone dies.
-	if !playing || w.turn == "" || (who.Role != RoleHost && who.ID != w.turn) {
+	// The host can act for the current player, or alone when nobody has joined.
+	if !playing || (who.Role != RoleHost && (who.Role != RolePlayer || who.ID != w.turn)) {
 		return errNotAllowed
 	}
 	switch move {
