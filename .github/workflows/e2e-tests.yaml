@@ -68,7 +68,7 @@ jobs:
       - name: Run e2e tests
         timeout-minutes: 20
         run: |
-          npm test
+          npm run test:e2e
       - name: Stop e2e services
         if: always()
         run: |

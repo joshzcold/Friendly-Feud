@@ -58,7 +58,7 @@ dev-down-clean:
 	docker compose -p famf -f ./docker/docker-compose-dev.yaml down -v
 
 e2e: dev-background
-	bash -c 'set -e; trap "docker compose -p famf -f $(CURDIR)/docker/docker-compose-dev.yaml down" EXIT; npm ci; cd e2e; npx playwright test --config playwright.config.ts'
+	bash -c 'set -e; trap "docker compose -p famf -f $(CURDIR)/docker/docker-compose-dev.yaml down" EXIT; npm ci; cd e2e; if [ -z "$$CI" ]; then npx playwright install chromium; fi; npx playwright test --config playwright.config.ts'
 
 e2e-ui: dev-background
 	bash -c 'set -e; trap "docker compose -p famf -f $(CURDIR)/docker/docker-compose-dev.yaml down" EXIT; npm install; cd e2e; npx playwright test --ui'

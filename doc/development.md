@@ -100,7 +100,9 @@ The compose files should automatically be selected by the Makefile, but you can:
 
 ## End-to-End Testing
 
-Run `npm test` to start the application and execute the Playwright end-to-end tests.
+Run `npm run test:e2e` to start the application and execute the Playwright end-to-end tests. This needs Docker, and downloads the Chromium build Playwright uses if it is missing.
+
+It shares the `famf` compose project with `make dev`, so it stops a running development stack when it finishes.
 
 Run `make e2e-ui` to launch the Playwright UI for interactive test development.
 
