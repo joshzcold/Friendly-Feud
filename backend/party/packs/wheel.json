@@ -1,0 +1,10 @@
+{
+  "puzzles": [
+    { "hint": "Around the house", "phrase": "The sock drawer is missing one again" },
+    { "hint": "Kitchen trouble", "phrase": "Who put the empty milk back" },
+    { "hint": "Outdoors", "phrase": "A tent that will not fold" },
+    { "hint": "At the office", "phrase": "You are still on mute" },
+    { "hint": "Road trip", "phrase": "Five more minutes until the next snack stop" },
+    { "hint": "Odd jobs", "phrase": "Professional pancake flipper" }
+  ]
+}

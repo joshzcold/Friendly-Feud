@@ -1,0 +1,11 @@
+{
+  "currency": "USD",
+  "products": [
+    { "name": "Two-slice toaster", "blurb": "Brushed steel, seven browning levels and a crumb tray you will forget about.", "icon": "🍞", "price": 34.99 },
+    { "name": "Camping hammock", "blurb": "Packs down to the size of a grapefruit. Tree straps included.", "icon": "🏕️", "price": 27.5 },
+    { "name": "Beginner ukulele", "blurb": "Soprano size, with a gig bag and a spare set of strings.", "icon": "🎸", "price": 59 },
+    { "name": "Robot vacuum", "blurb": "Maps the house, empties itself and is afraid of shoelaces.", "icon": "🤖", "price": 329 },
+    { "name": "Garden gnome", "blurb": "Thirty centimeters of hand-painted disapproval.", "icon": "🧙", "price": 18.75 },
+    { "name": "Adult city bicycle", "blurb": "Seven speeds, front basket and a very polite bell.", "icon": "🚲", "price": 449 }
+  ]
+}

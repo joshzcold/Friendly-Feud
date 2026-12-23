@@ -1,0 +1,149 @@
+package party
+
+import (
+	"encoding/json"
+	"math"
+	"sort"
+	"strings"
+)
+
+const (
+	priceMaxPoints   = 1000
+	priceBonus       = 500
+	priceBonusWithin = 0.02
+	priceMaxCents    = 100_000_000
+)
+
+type product struct {
+	Name  string  `json:"name"`
+	Blurb string  `json:"blurb"`
+	Icon  string  `json:"icon"`
+	Price float64 `json:"price"`
+}
+
+func (p product) cents() int { return int(math.Round(p.Price * 100)) }
+
+type priceResult struct {
+	ID     string `json:"id"`
+	Cents  int    `json:"cents"`
+	Points int    `json:"points"`
+	Bonus  bool   `json:"bonus"`
+}
+
+type price struct {
+	currency string
+	products []product
+	index    int
+	phase    string // ready, guess, reveal, done
+	guesses  map[string]int
+	results  []priceResult
+}
+
+func (p *price) Load(pack []byte) error {
+	var data struct {
+		Currency string    `json:"currency"`
+		Products []product `json:"products"`
+	}
+	if json.Unmarshal(pack, &data) != nil || len(data.Products) == 0 {
+		return errBadPack
+	}
+	for _, item := range data.Products {
+		if strings.TrimSpace(item.Name) == "" || item.cents() <= 0 || item.cents() > priceMaxCents {
+			return errBadPack
+		}
+	}
+	if data.Currency == "" {
+		data.Currency = "USD"
+	}
+	if len(data.Currency) != 3 || strings.ContainsFunc(data.Currency, func(r rune) bool { return r < 'A' || r > 'Z' }) {
+		return errBadPack
+	}
+	*p = price{currency: data.Currency, products: data.Products, index: -1, phase: "ready", guesses: map[string]int{}}
+	return nil
+}
+
+func scoreGuess(guess, actual int) (points int, bonus bool) {
+	off := math.Abs(float64(guess-actual)) / float64(actual)
+	points = int(math.Round(math.Max(0, 1-off) * priceMaxPoints))
+	if off <= priceBonusWithin {
+		return points + priceBonus, true
+	}
+	return points, false
+}
+
+func (p *price) reveal(t *Table) {
+	actual := p.products[p.index].cents()
+	p.results = []priceResult{}
+	for _, player := range t.Players {
+		guess, ok := p.guesses[player.ID]
+		if !ok {
+			continue
+		}
+		points, bonus := scoreGuess(guess, actual)
+		player.Score += points
+		p.results = append(p.results, priceResult{player.ID, guess, points, bonus})
+	}
+	sort.SliceStable(p.results, func(i, j int) bool { return p.results[i].Points > p.results[j].Points })
+	p.phase = "reveal"
+	t.cue("right")
+}
+
+func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage) error {
+	switch {
+	case who.Role == RoleHost && move == "next" && (p.phase == "ready" || p.phase == "reveal"):
+		if p.index+1 >= len(p.products) {
+			p.phase = "done"
+			t.cue("win")
+			return nil
+		}
+		p.index++
+		p.phase, p.guesses, p.results = "guess", map[string]int{}, nil
+		return nil
+	case who.Role == RoleHost && move == "reveal" && p.phase == "guess":
+		p.reveal(t)
+		return nil
+	case who.Role == RolePlayer && move == "guess" && p.phase == "guess":
+		var in struct {
+			Cents int `json:"cents"`
+		}
+		if err := decode(payload, &in); err != nil {
+			return err
+		}
+		if in.Cents <= 0 || in.Cents > priceMaxCents {
+			return errBadInput
+		}
+		if _, locked := p.guesses[who.ID]; locked {
+			return errNotAllowed
+		}
+		p.guesses[who.ID] = in.Cents
+		t.cue("lock")
+		return nil
+	}
+	return errNotAllowed
+}
+
+func (p *price) PlayerLeft(_ *Table, id string) { delete(p.guesses, id) }
+
+func (p *price) View(t *Table, who Actor) any {
+	locked := []string{}
+	for _, player := range t.Players {
+		if _, ok := p.guesses[player.ID]; ok {
+			locked = append(locked, player.ID)
+		}
+	}
+	view := map[string]any{
+		"phase": p.phase, "number": p.index + 1, "total": len(p.products),
+		"currency": p.currency, "locked": locked, "results": p.results,
+	}
+	if p.index >= 0 {
+		item := p.products[p.index]
+		view["product"] = map[string]string{"name": item.Name, "blurb": item.Blurb, "icon": item.Icon}
+		if who.Role == RoleHost || p.phase == "reveal" {
+			view["cents"] = item.cents()
+		}
+	}
+	if guess, ok := p.guesses[who.ID]; ok && who.Role == RolePlayer {
+		view["myGuess"] = guess
+	}
+	return view
+}

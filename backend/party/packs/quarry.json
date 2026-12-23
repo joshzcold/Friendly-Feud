@@ -1,0 +1,54 @@
+{
+  "seams": [
+    {
+      "name": "Small Creatures",
+      "gems": [
+        { "question": "How many legs does a spider have?", "answer": "Eight" },
+        { "question": "Which insect makes honey?", "answer": "The honey bee" },
+        { "question": "What does a caterpillar turn into before it becomes a butterfly?", "answer": "A chrysalis (pupa)" },
+        { "question": "Fireflies are not flies. Which group of insects do they belong to?", "answer": "Beetles" }
+      ]
+    },
+    {
+      "name": "Maps and Places",
+      "gems": [
+        { "question": "Which is the largest ocean on Earth?", "answer": "The Pacific Ocean" },
+        { "question": "What is the capital of Canada?", "answer": "Ottawa" },
+        { "question": "Which river flows through Budapest?", "answer": "The Danube" },
+        { "question": "Which country has the longest coastline?", "answer": "Canada" }
+      ]
+    },
+    {
+      "name": "In the Kitchen",
+      "gems": [
+        { "question": "Which fruit is dried to make raisins?", "answer": "Grapes" },
+        { "question": "What is the main ingredient of hummus?", "answer": "Chickpeas" },
+        { "question": "Which spice comes from the stigmas of a crocus flower?", "answer": "Saffron" },
+        { "question": "What gas makes bread dough rise?", "answer": "Carbon dioxide" }
+      ]
+    },
+    {
+      "name": "Bits and Bytes",
+      "gems": [
+        { "question": "How many bits are in a byte?", "answer": "Eight" },
+        { "question": "What does the S in HTTPS stand for?", "answer": "Secure" },
+        { "question": "What decimal number is binary 1010?", "answer": "Ten" },
+        { "question": "Which port does HTTPS use by default?", "answer": "443" }
+      ]
+    },
+    {
+      "name": "Up in Space",
+      "gems": [
+        { "question": "Which planet is closest to the Sun?", "answer": "Mercury" },
+        { "question": "Which planet is known for its bright, wide rings?", "answer": "Saturn" },
+        { "question": "What is the name of the galaxy we live in?", "answer": "The Milky Way" },
+        { "question": "Which planet spins on its side, tilted by about 98 degrees?", "answer": "Uranus" }
+      ]
+    }
+  ],
+  "last": {
+    "topic": "Elements",
+    "question": "Which metal is liquid at room temperature and was once common in thermometers?",
+    "answer": "Mercury"
+  }
+}

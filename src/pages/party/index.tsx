@@ -1,0 +1,58 @@
+import GameStage from "@/components/party/GameStage";
+import HostConsole from "@/components/party/HostConsole";
+import Lobby from "@/components/party/Lobby";
+import css from "@/components/party/party.module.css";
+import PartyLogo from "@/components/party/PartyLogo";
+import Scoreboard from "@/components/party/Scoreboard";
+import { partyGames } from "@/lib/party/games";
+import { useParty } from "@/lib/party/useParty";
+import { SendMove } from "@/types/party";
+import Head from "next/head";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+
+const MAX_PHONE_SCORES = 3;
+
+export default function PartyPage() {
+  const { t } = useTranslation();
+  const { state, connected, enter, send, resume } = useParty();
+  const move: SendMove = (name, payload) => send({ action: "move", move: name, payload });
+
+  useEffect(() => resume(), [resume]);
+
+  const players = state?.players ?? [];
+  const phoneScores =
+    players.length > MAX_PHONE_SCORES ? players.filter((player) => player.id === state?.you) : players;
+
+  return (
+    <main className={css.page}>
+      <Head>
+        <title>{t("Party games")}</title>
+      </Head>
+      {!connected && <p className={css.offline}>{t("Reconnecting")}</p>}
+      {!state && (
+        <Lobby
+          onHost={(game) => enter({ action: "host_room", game })}
+          onJoin={(room, name) => enter({ action: "join_room", room, name })}
+        />
+      )}
+      {state?.role === "host" && <HostConsole state={state} move={move} send={send} />}
+      {state?.role === "player" && (
+        <div className={`${css.phone} mx-auto flex max-w-3xl flex-col gap-4 p-3`}>
+          <header className="flex items-center justify-between gap-3">
+            <PartyLogo title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")} className="h-20" />
+            <button
+              id="partyLeave"
+              className="w-24 shrink-0 rounded-lg bg-secondary-500 p-2 font-bold uppercase text-foreground shadow-md hover:bg-secondary-200"
+              onClick={() => send({ action: "quit" })}
+            >
+              {t("Quit")}
+            </button>
+          </header>
+          <Scoreboard state={state} players={phoneScores} />
+          <GameStage state={state} move={move} />
+        </div>
+      )}
+    </main>
+  );
+}

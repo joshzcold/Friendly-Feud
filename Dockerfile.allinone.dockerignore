@@ -25,6 +25,7 @@
 
 ## Backend
 !backend/api/
+!backend/party/
 !backend/go.mod
 !backend/go.sum
 !backend/main.go

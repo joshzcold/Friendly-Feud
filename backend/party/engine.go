@@ -1,0 +1,128 @@
+package party
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+)
+
+type Role string
+
+const (
+	RoleHost   Role = "host"
+	RolePlayer Role = "player"
+	RoleBoard  Role = "board"
+)
+
+var (
+	errNotAllowed = errors.New("errors.party_not_allowed")
+	errBadInput   = errors.New("errors.party_bad_input")
+	errBadPack    = errors.New("errors.party_bad_pack")
+	errNoGame     = errors.New("errors.party_unknown_game")
+	errRoomFull   = errors.New("errors.party_room_full")
+	errNoRoom     = errors.New("errors.room_not_found")
+	errNoPlayer   = errors.New("errors.player_not_found")
+	errPaused     = errors.New("errors.room_creation_paused")
+)
+
+type Actor struct {
+	Role Role
+	ID   string
+}
+
+// Engine holds the rules and state of one game. Calls are serialized by the room lock.
+type Engine interface {
+	Load(pack []byte) error
+	Apply(t *Table, who Actor, move string, payload json.RawMessage) error
+	// View must leave out anything the actor should not know yet.
+	View(t *Table, who Actor) any
+	PlayerLeft(t *Table, id string)
+}
+
+var engines = map[string]func() Engine{
+	"wheel":  func() Engine { return &wheel{} },
+	"price":  func() Engine { return &price{} },
+	"quarry": func() Engine { return &quarry{} },
+}
+
+//go:embed packs/*.json
+var packFiles embed.FS
+
+// Pack returns the built-in content for a game.
+func Pack(game string) ([]byte, error) {
+	if _, ok := engines[game]; !ok {
+		return nil, errNoGame
+	}
+	return packFiles.ReadFile("packs/" + game + ".json")
+}
+
+func newEngine(game string) (Engine, error) {
+	pack, err := Pack(game)
+	if err != nil {
+		return nil, err
+	}
+	engine := engines[game]()
+	return engine, engine.Load(pack)
+}
+
+type Player struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Score     int    `json:"score"`
+	Connected bool   `json:"connected"`
+	token     string
+}
+
+type Cue struct {
+	Seq  int    `json:"seq"`
+	Name string `json:"name"`
+}
+
+// Table is the part of a room that engines may use.
+type Table struct {
+	Players []*Player
+	Cue     Cue
+}
+
+func (t *Table) player(id string) *Player {
+	for _, p := range t.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+func (t *Table) addScore(id string, points int) {
+	if p := t.player(id); p != nil {
+		p.Score += points
+	}
+}
+
+func (t *Table) cue(name string) {
+	t.Cue = Cue{Seq: t.Cue.Seq + 1, Name: name}
+}
+
+// nextPlayer returns the connected player seated after id, or "" if nobody is connected.
+func (t *Table) nextPlayer(id string) string {
+	start := -1
+	for i, p := range t.Players {
+		if p.ID == id {
+			start = i
+		}
+	}
+	for step := 1; step <= len(t.Players); step++ {
+		p := t.Players[(start+step)%len(t.Players)]
+		if p.Connected {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+func decode(payload json.RawMessage, into any) error {
+	if len(payload) == 0 || json.Unmarshal(payload, into) != nil {
+		return errBadInput
+	}
+	return nil
+}

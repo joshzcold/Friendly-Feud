@@ -9,8 +9,9 @@
 6. [End-to-End Testing](#end-to-end-testing)
 7. [Frontend Overview](#frontend-overview)
 8. [Backend Overview](#backend-overview)
-9. [Troubleshooting](#troubleshooting)
-10. [Contributing Guidelines](#contributing-guidelines)
+9. [Party Games](#party-games)
+10. [Troubleshooting](#troubleshooting)
+11. [Contributing Guidelines](#contributing-guidelines)
 
 ## Project Structure
 ```plaintext
@@ -270,6 +271,24 @@ defer m.mu.RUnlock()
 
 This lock prevents race conditions when accessing memory in asynchronous goroutines.
 
+
+## Party Games
+
+`backend/party` runs the games at `/party` and is separate from the Feud code in `backend/api`.
+
+- `server.go` handles rooms, roles, reconnects and the `/api/party/ws` websocket.
+- `engine.go` defines the `Engine` interface and the list of games.
+- `wheel.go`, `price.go` and `quarry.go` hold the rules of each game.
+- `packs/*.json` is the built-in content, compiled into the binary.
+
+To add a game:
+
+1. Implement `Engine`, add it to `engines` and add a pack with the same name.
+2. Leave anything secret out of `View` for players and boards, and add a test that checks it.
+3. Add its types to `src/types/party.ts`, its entry to `src/lib/party/games.ts`, and its board and controls to `GameStage.tsx`.
+4. Give it original rules, names, artwork and content.
+
+Party rooms live in memory whatever `GAME_STORE` is set to, so a restart closes them.
 
 ## Troubleshooting
 

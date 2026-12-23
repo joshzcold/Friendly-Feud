@@ -1,0 +1,170 @@
+import ControlButton from "@/components/Admin/ControlButton";
+import Panel from "@/components/Admin/Panel";
+import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
+import { ERROR_CODES } from "@/i18n/errorCodes";
+import { partyGames } from "@/lib/party/games";
+import { neutralButtonClass, panelButtonClass } from "@/lib/party/styles";
+import { GameTheme } from "@/types/game";
+import { PartyState, SendMove } from "@/types/party";
+import { Download, FolderOpen, LogOut, Minus, MonitorPlay, Plus, RotateCcw, Users, UserX } from "lucide-react";
+import { useTheme } from "next-themes";
+import { ChangeEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import GameStage from "./GameStage";
+
+const MAX_PACK_BYTES = 900 * 1024;
+const smallButton = "rounded-lg border-2 p-1.5 text-foreground";
+
+interface HostConsoleProps {
+  state: PartyState;
+  move: SendMove;
+  send: (message: Record<string, unknown> & { action: string }) => void;
+}
+
+export default function HostConsole({ state, move, send }: HostConsoleProps) {
+  const { t } = useTranslation();
+  const { theme } = useTheme();
+  const [themeState, setThemeState] = useState<GameTheme>({ settings: { theme: theme || "default" } });
+  const players = state.players ?? [];
+
+  const loadPack = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_PACK_BYTES) throw new Error("pack too large");
+      send({ action: "load_pack", payload: JSON.parse(await file.text()) });
+    } catch {
+      toast.error(t(ERROR_CODES.PARTY_BAD_PACK));
+    }
+    input.value = "";
+  };
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <header className="flex flex-col items-center justify-between gap-4 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 shadow-sm xl:flex-row">
+        <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+          <div className="flex flex-col items-center rounded-xl bg-primary-700 px-5 py-2 text-white shadow">
+            <span className="text-xs font-semibold uppercase tracking-widest opacity-80">{t("Room Code")}</span>
+            <span id="partyRoomCode" className="text-5xl font-black uppercase leading-none tracking-wider">
+              {state.room}
+            </span>
+          </div>
+          <select
+            id="partySwitch"
+            aria-label={t("Game")}
+            className="rounded-xl border-2 border-secondary-700 bg-secondary-300 px-4 py-2.5 font-semibold text-foreground"
+            value={state.game}
+            onChange={(e) => send({ action: "switch_game", game: e.target.value })}
+          >
+            {partyGames.map((game) => (
+              <option key={game.id} value={game.id}>
+                {t(game.title)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <nav className="flex flex-row flex-wrap items-center justify-center gap-2">
+          <ThemeSwitcher game={themeState} setGame={setThemeState} send={() => {}} />
+          <a
+            id="partyOpenBoard"
+            className={`${panelButtonClass} border-success-900 bg-success-700 text-white hover:bg-success-900`}
+            href={`/party/board?room=${state.room}`}
+            target="_blank"
+          >
+            <MonitorPlay size={20} />
+            {t("Open Game Window")}
+          </a>
+          <button
+            id="partyQuit"
+            className={`${panelButtonClass} border-failure-900 bg-failure-200 text-foreground hover:bg-failure-500`}
+            onClick={() => window.confirm(t("Close the room for everyone?")) && send({ action: "quit" })}
+          >
+            <LogOut size={20} />
+            {t("Quit")}
+          </button>
+        </nav>
+      </header>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <Panel>
+          <GameStage state={state} move={move} />
+        </Panel>
+        <aside className="flex flex-col gap-4">
+          <Panel
+            icon={<Users size={20} />}
+            title={<span className="capitalize">{`${t("players")} (${t("number", { count: players.length })})`}</span>}
+          >
+            {!players.length && (
+              <p className="text-sm text-foreground opacity-80">
+                {t("Players join at this address with the room code")}
+              </p>
+            )}
+            <ul className="mb-3 flex flex-col gap-1">
+              {players.map((player) => (
+                <li
+                  key={player.id}
+                  className={`flex flex-row items-center gap-1 rounded-lg bg-secondary-300 py-1 pl-2 pr-1 text-foreground ${player.connected ? "" : "opacity-50"}`}
+                >
+                  <span className="min-w-0 grow truncate font-semibold" title={player.name}>
+                    {player.name}
+                  </span>
+                  <b className="px-1">{t("number", { count: player.score })}</b>
+                  <button
+                    className={`${smallButton} border-secondary-700 bg-secondary-200 hover:bg-secondary-500`}
+                    aria-label={t("Take 100 points from {{name}}", { name: player.name })}
+                    onClick={() => send({ action: "adjust_score", id: player.id, points: -100 })}
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <button
+                    className={`${smallButton} border-secondary-700 bg-secondary-200 hover:bg-secondary-500`}
+                    aria-label={t("Give 100 points to {{name}}", { name: player.name })}
+                    onClick={() => send({ action: "adjust_score", id: player.id, points: 100 })}
+                  >
+                    <Plus size={16} />
+                  </button>
+                  <button
+                    className={`${smallButton} border-failure-900 bg-failure-200 hover:bg-failure-500`}
+                    aria-label={t("Remove {{name}}", { name: player.name })}
+                    onClick={() => send({ action: "remove_player", id: player.id })}
+                  >
+                    <UserX size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <ControlButton
+              className="w-full"
+              icon={<RotateCcw size={18} />}
+              onClick={() => send({ action: "reset_scores" })}
+            >
+              {t("Reset scores")}
+            </ControlButton>
+          </Panel>
+          <Panel icon={<FolderOpen size={20} />} title={t("Your own content")}>
+            <p className="mb-3 text-sm text-foreground opacity-80">
+              {t("Download the example, edit it and load it back")}
+            </p>
+            <div className="flex flex-col gap-2">
+              <a className={neutralButtonClass} href={`/api/party/packs/${state.game}`} download={`${state.game}.json`}>
+                <Download size={18} />
+                {t("Download example")}
+              </a>
+              <label className={`${neutralButtonClass} focus-within:ring-4 focus-within:ring-primary-300`}>
+                {t("Load a file")}
+                <input
+                  id="partyPack"
+                  className="sr-only"
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={loadPack}
+                />
+              </label>
+            </div>
+          </Panel>
+        </aside>
+      </div>
+    </div>
+  );
+}

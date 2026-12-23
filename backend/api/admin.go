@@ -43,6 +43,11 @@ func isRoomCreationPaused() bool {
 	return adminState.roomCreationPaused
 }
 
+// RoomCreationPaused lets other room servers follow the admin console's pause switch.
+func RoomCreationPaused() bool {
+	return isRoomCreationPaused()
+}
+
 func setRoomCreationPaused(paused bool) {
 	adminState.Lock()
 	defer adminState.Unlock()
