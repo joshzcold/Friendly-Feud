@@ -26,10 +26,15 @@ async function play(page: Page, game: string, path: string) {
   return board;
 }
 
-test("creator: a wheel game can be built, saved and played", async ({ page }) => {
-  await page.goto("/party");
-  await page.locator("#partyCreate").click();
-  await page.locator("#create-wheel").click();
+test("creator: a wheel game can be built, saved and played", async ({ page: host }) => {
+  await host.goto("/party");
+  await expect(host.locator("#host-wheel")).toBeVisible();
+  await expect(host.locator("#partyCreate")).toHaveCount(0);
+  await host.locator("#host-wheel").click();
+  const opening = host.waitForEvent("popup");
+  await host.locator("#partyCreate").click();
+  const page = await opening;
+  await expect(page.locator("#create-wheel")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#creatorSave").click();
   await expect(page.locator("#puzzle0PhraseError")).toBeVisible();
   await page.locator("#puzzle0Phrase").fill("123");

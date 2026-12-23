@@ -131,13 +131,6 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
             <HostTile key={card.pack} id="price" card={card} onHost={onHost} />
           ))}
         </div>
-        <Link
-          id="partyCreate"
-          href="/party/create"
-          className="mt-4 block rounded-md bg-secondary-300 p-3 text-center text-xl text-foreground shadow-md hover:shadow-lg"
-        >
-          {t("Create New Game")}
-        </Link>
       </section>
     </div>
   );
