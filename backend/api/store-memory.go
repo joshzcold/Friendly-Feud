@@ -42,6 +42,10 @@ func (m *MemoryStore) getRoom(client *Client, roomCode string) (room, GameError)
 func (m *MemoryStore) writeRoom(roomCode string, room room) GameError {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// A late event must not bring back a room that was just closed.
+	if room.closed() {
+		return GameError{code: ROOM_NOT_FOUND}
+	}
 	room.ensureMu()
 	m.rooms[roomCode] = room
 	return GameError{}

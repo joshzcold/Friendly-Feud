@@ -55,7 +55,7 @@ func quitPlayer(room *room, client *Client, event *Event) error {
 	if dataErr != nil {
 		return fmt.Errorf(" %w", dataErr)
 	}
-	room.Hub.broadcast <- dataMessage
+	room.Hub.Broadcast(dataMessage)
 	return nil
 }
 
@@ -66,22 +66,15 @@ func quitHost(room *room, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 
 	message, err = NewSendError(GameError{code: HOST_QUIT})
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	if room.Hub.broadcast != nil {
-		room.Hub.broadcast <- message
-	}
-	if room.Hub.stop != nil {
-		room.Hub.stop <- true
-	}
-	// Signal cleanup channel to stop the room timeout goroutine
-	if room.cleanup != nil {
-		close(room.cleanup)
-	}
+	room.Hub.Broadcast(message)
+	// Also ends the room timeout goroutine
+	room.Hub.Stop()
 	// Remove room
 	s.deleteRoom(event.Room)
 	s.deleteLogo(event.Room)
@@ -118,7 +111,7 @@ func JoinRoom(client *Client, event *Event) GameError {
 		return storeError
 	}
 	playerID := registerPlayer(&room, event.Name, client)
-	room.Hub.register <- client
+	room.Hub.Register(client)
 	message, err := NewSendJoinRoom(room.Game.Room, room.Game, playerID)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
@@ -134,7 +127,7 @@ func InitalizeRoom(client *Client, newRoomCode string) room {
 	go initRoom.Hub.run()
 	go initRoom.gameTimeout()
 	if client != nil {
-		initRoom.Hub.register <- client
+		initRoom.Hub.Register(client)
 	}
 	return initRoom
 }
@@ -163,7 +156,7 @@ func HostRoom(client *Client, event *Event) GameError {
 }
 
 func getBackInHost(client *Client, room room, roomCode string, playerID string, hostPassword string) GameError {
-	room.Hub.register <- client
+	room.Hub.Register(client)
 	message, err := NewSendGetBackIn(roomCode, room.Game, playerID, registeredPlayer{}, true, hostPassword)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
@@ -194,7 +187,7 @@ func getBackInPlayer(client *Client, room room, roomCode string, playerID string
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
 
-	room.Hub.register <- client
+	room.Hub.Register(client)
 	client.send <- message
 
 	if ok {

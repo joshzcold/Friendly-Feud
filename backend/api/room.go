@@ -93,19 +93,19 @@ func (r *room) gameTimeout() error {
 				if err != nil {
 					return fmt.Errorf(" %w", err)
 				}
-				r.Hub.broadcast <- message
+				r.Hub.Broadcast(message)
 				message, err = NewSendError(GameError{code: GAME_CLOSED})
 				if err != nil {
 					return fmt.Errorf(" %w", err)
 				}
-				r.Hub.broadcast <- message
+				r.Hub.Broadcast(message)
 				store.deleteLogo(r.Game.Room)
 				store.deleteTitleMusic(r.Game.Room)
 				store.deleteRoom(r.Game.Room)
 				return nil
 			}
 		// If host quits, remove loop
-		case <-r.cleanup:
+		case <-r.Hub.done:
 			return nil
 		}
 	}
@@ -131,6 +131,11 @@ func newRoomConnections() roomConnections {
 	}
 }
 
+// closed reports whether the host has ended the room.
+func (r *roomConnections) closed() bool {
+	return r.Hub != nil && r.Hub.stopped()
+}
+
 func (r *roomConnections) ensureMu() {
 	if r.mu == nil {
 		r.mu = &sync.RWMutex{}
@@ -142,5 +147,4 @@ type room struct {
 	HostPassword string
 	// Assign to ws Hub when hosting room
 	roomConnections
-	cleanup chan struct{}
 }

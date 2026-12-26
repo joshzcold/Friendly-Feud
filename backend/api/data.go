@@ -68,7 +68,7 @@ func NewData(client *Client, event *Event) GameError {
 		if err != nil {
 			return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 		}
-		room.Hub.broadcast <- message
+		room.Hub.Broadcast(message)
 	}
 	room.mu.RLock()
 	message, err := NewSendData(room.Game)
@@ -76,7 +76,7 @@ func NewData(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(event.Room, room)
 	return GameError{}
 }
@@ -91,6 +91,6 @@ func SendUnknown(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	return GameError{}
 }

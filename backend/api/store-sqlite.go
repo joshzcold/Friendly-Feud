@@ -95,6 +95,10 @@ func (s *SQLiteStore) getRoom(client *Client, roomCode string) (room, GameError)
 func (s *SQLiteStore) writeRoom(roomCode string, room room) GameError {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A late event must not bring back a room that was just closed.
+	if room.closed() {
+		return GameError{code: ROOM_NOT_FOUND}
+	}
 	room.ensureMu()
 	jsonData, err := json.Marshal(room.Game)
 	if err != nil {
@@ -116,6 +120,8 @@ func (s *SQLiteStore) writeRoom(roomCode string, room room) GameError {
 }
 
 func (s *SQLiteStore) deleteRoom(roomCode string) GameError {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	log.Println("Try to delete room", roomCode)
 	s.db.Unscoped().Where("room_code = ?", roomCode).Delete(&Room{})
 	return GameError{}

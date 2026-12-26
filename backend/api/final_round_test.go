@@ -17,8 +17,7 @@ func TestLoadGameResetsFinalRoundPointsGiven(t *testing.T) {
 	memoryStore := withMemoryStore(t)
 	room := InitalizeRoom(nil, "FINL")
 	t.Cleanup(func() {
-		close(room.cleanup)
-		room.Hub.stop <- true
+		room.Hub.Stop()
 	})
 	room.Game.FinalPointsGiven = []bool{true, true}
 	memoryStore.writeRoom("FINL", room)

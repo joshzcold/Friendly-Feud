@@ -33,6 +33,6 @@ func ChangeLanguage(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	return GameError{}
 }

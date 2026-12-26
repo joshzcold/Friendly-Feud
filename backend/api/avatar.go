@@ -72,7 +72,7 @@ func SetAvatar(client *Client, event *Event) GameError {
 		return GameError{code: SERVER_ERROR, message: err.Error()}
 	}
 
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(room.Game.Room, room)
 	return GameError{}
 }

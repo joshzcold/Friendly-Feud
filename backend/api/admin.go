@@ -194,7 +194,7 @@ func AdminReconnectRooms() (int, GameError) {
 		if err != nil {
 			return sent, GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 		}
-		foundRoom.Hub.broadcast <- message
+		foundRoom.Hub.Broadcast(message)
 		sent++
 	}
 

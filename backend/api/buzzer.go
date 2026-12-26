@@ -16,12 +16,12 @@ func ClearBuzzers(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	message, err = NewSendClearBuzzers()
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(room.Game.Room, room)
 	return GameError{}
 }
@@ -52,7 +52,7 @@ func RegisterBuzzer(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(room.Game.Room, room)
 
 	room.ensureMu()
@@ -128,12 +128,12 @@ func BuzzerScreenBuzz(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	message, err = NewSendData(room.Game)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(event.Room, room)
 	return GameError{}
 }
@@ -181,7 +181,7 @@ func Buzz(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(event.Room, room)
 	return GameError{}
 }
@@ -197,7 +197,7 @@ func RegisterSpectator(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.register <- client
-	room.Hub.broadcast <- message
+	room.Hub.Register(client)
+	room.Hub.Broadcast(message)
 	return GameError{}
 }
