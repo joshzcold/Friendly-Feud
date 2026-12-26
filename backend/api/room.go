@@ -131,6 +131,11 @@ func newRoomConnections() roomConnections {
 	}
 }
 
+// closed reports whether the host has ended the room.
+func (r *roomConnections) closed() bool {
+	return r.Hub != nil && r.Hub.stopped()
+}
+
 func (r *roomConnections) ensureMu() {
 	if r.mu == nil {
 		r.mu = &sync.RWMutex{}

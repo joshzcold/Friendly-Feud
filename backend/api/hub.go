@@ -57,6 +57,15 @@ func (h *Hub) Stop() {
 	h.stopOnce.Do(func() { close(h.done) })
 }
 
+func (h *Hub) stopped() bool {
+	select {
+	case <-h.done:
+		return true
+	default:
+		return false
+	}
+}
+
 func (h *Hub) run() {
 	defer func() {
 		for client := range h.clients {

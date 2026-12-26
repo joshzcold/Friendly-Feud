@@ -30,7 +30,8 @@ func TestHostRoomRejectsCreationWhenPaused(t *testing.T) {
 	}
 }
 
-func TestHostQuitStopsGameTimeout(t *testing.T) {
+func withSQLiteStore(t *testing.T) *SQLiteStore {
+	t.Helper()
 	t.Setenv("GAME_STORE_SQLITE_PATH", filepath.Join(t.TempDir(), "famf.db"))
 	sqliteStore, gameError := NewSQLiteStore()
 	if gameError.code != "" {
@@ -41,6 +42,35 @@ func TestHostQuitStopsGameTimeout(t *testing.T) {
 	t.Cleanup(func() {
 		store = previousStore
 	})
+	return sqliteStore
+}
+
+func TestLateWriteDoesNotReviveClosedRoom(t *testing.T) {
+	stores := map[string]func(*testing.T){
+		"memory": func(t *testing.T) { withMemoryStore(t) },
+		"sqlite": func(t *testing.T) { withSQLiteStore(t) },
+	}
+	for name, useStore := range stores {
+		t.Run(name, func(t *testing.T) {
+			useStore(t)
+			store.writeRoom("LATE", InitalizeRoom(nil, "LATE"))
+			staleRoom, _ := store.getRoom(nil, "LATE")
+			if gameError := Quit(nil, &Event{Room: "LATE", Host: true}); gameError.code != "" {
+				t.Fatalf("host failed to quit: %s", gameError.message)
+			}
+
+			if gameError := store.writeRoom("LATE", staleRoom); gameError.code != ROOM_NOT_FOUND {
+				t.Fatalf("expected late write to be refused, got %q", gameError.code)
+			}
+			if _, gameError := store.getRoom(nil, "LATE"); gameError.code != ROOM_NOT_FOUND {
+				t.Fatal("late write revived a closed room")
+			}
+		})
+	}
+}
+
+func TestHostQuitStopsGameTimeout(t *testing.T) {
+	withSQLiteStore(t)
 
 	room := NewGame("QUIT")
 	room.Hub = NewHub()
