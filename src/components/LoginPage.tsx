@@ -1,9 +1,11 @@
 import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
 import HelpButton from "@/components/HelpButton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import BetaBadge from "@/components/party/BetaBadge";
 import TitleLogo from "@/components/TitleLogo";
 import { ERROR_CODES } from "@/i18n/errorCodes";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -101,6 +103,13 @@ export default function LoginPage({
           {t("host")}
         </button>
       </div>
+      <Link
+        id="partyGamesLink"
+        href="/party"
+        className="rounded-md bg-secondary-300 p-4 text-center text-xl text-foreground shadow-md"
+      >
+        {t("More party games")} <BetaBadge className="ml-1 align-middle" />
+      </Link>
     </div>
   );
 }

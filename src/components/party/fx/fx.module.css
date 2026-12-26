@@ -1,0 +1,385 @@
+.character {
+  overflow: visible;
+  pointer-events: none;
+}
+.body {
+  transform-box: view-box;
+  transform-origin: 50% 100%;
+  animation: breathe 3s ease-in-out infinite;
+}
+.character[data-mood="happy"] .body {
+  animation: hop 0.5s ease-out infinite;
+}
+.character[data-mood="party"] .body {
+  animation: dance 0.7s ease-in-out infinite;
+}
+.character[data-mood="sad"] .body {
+  animation: droop 0.5s ease-out forwards;
+}
+.character[data-mood="tense"] .body {
+  animation: jitter 0.16s linear infinite;
+}
+/* Each step up in price makes the characters bigger and wilder. */
+.character .body {
+  scale: 1;
+  transition: scale 0.25s cubic-bezier(0.3, 1.8, 0.6, 1);
+}
+.character[data-mood="wow"] .body {
+  scale: 1.06;
+  animation: hop 0.7s ease-out infinite;
+}
+.character[data-mood="shock"] .body {
+  scale: 1.12;
+  animation: jitter 0.1s linear infinite;
+}
+.character[data-mood="star"] .body {
+  scale: 1.16;
+  animation: dance 0.5s ease-in-out infinite;
+}
+.character .blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.3s infinite;
+}
+.armLeft,
+.armRight {
+  transform-box: view-box;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.6, 1);
+}
+.armLeft {
+  transform-origin: 50px 132px;
+}
+.armRight {
+  transform-origin: 150px 132px;
+}
+.character[data-mood="happy"] .armLeft,
+.character[data-mood="shock"] .armLeft,
+.character[data-mood="star"] .armLeft,
+.character[data-mood="party"] .armLeft {
+  transform: rotate(70deg);
+}
+.character[data-mood="happy"] .armRight,
+.character[data-mood="shock"] .armRight,
+.character[data-mood="star"] .armRight,
+.character[data-mood="party"] .armRight {
+  transform: rotate(-70deg);
+}
+.character[data-mood="happy"] .armRight[data-tool="true"],
+.character[data-mood="shock"] .armRight[data-tool="true"],
+.character[data-mood="star"] .armRight[data-tool="true"],
+.character[data-mood="party"] .armRight[data-tool="true"] {
+  transform: rotate(-18deg) translateY(-8px);
+}
+.armLeft[data-stubby] {
+  transform-origin: 52px 140px;
+}
+.character:is([data-mood="happy"], [data-mood="party"], [data-mood="shock"], [data-mood="star"]) .armLeft[data-stubby] {
+  transform: rotate(100deg);
+}
+.character[data-mood="wow"] .armLeft,
+.character[data-mood="tense"] .armLeft {
+  transform: rotate(50deg);
+}
+.character[data-mood="wow"] .armRight,
+.character[data-mood="tense"] .armRight {
+  transform: rotate(-25deg);
+}
+.twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.02, 0.97);
+  }
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: scale(1.06, 0.92);
+  }
+  50% {
+    transform: translateY(-12%) scale(0.97, 1.05);
+  }
+}
+@keyframes dance {
+  0%,
+  50%,
+  100% {
+    transform: scale(1.05, 0.93);
+  }
+  25% {
+    transform: translateY(-16%) rotate(-10deg);
+  }
+  75% {
+    transform: translateY(-16%) rotate(10deg);
+  }
+}
+@keyframes droop {
+  to {
+    transform: scale(1.05, 0.88) rotate(-3deg);
+  }
+}
+@keyframes jitter {
+  25% {
+    transform: translateX(-1%);
+  }
+  75% {
+    transform: translateX(1%);
+  }
+}
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes twinkle {
+  50% {
+    transform: scale(0.55) rotate(45deg);
+  }
+}
+
+.particles {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The mascot and the player in the spotlight stand on the top edge of the board. */
+.stageLeft,
+.stageRight {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 6px);
+  width: 150px;
+  height: 150px;
+}
+.stageLeft {
+  left: 20px;
+}
+.stageRight {
+  right: 30px;
+  width: 125px;
+  height: 125px;
+  animation: enter 0.45s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+@keyframes enter {
+  from {
+    transform: translateY(70%) scale(0.3);
+  }
+}
+
+/* The sets. Rays from the hub of the wheel, a shop with an awning, the back of a card, and layers of rock. */
+.wheel,
+.shop,
+.cards,
+.rock {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wheel {
+  --dark: color-mix(in srgb, theme("colors.primary.900") 45%, black);
+  --light: color-mix(in srgb, theme("colors.primary.900") 80%, black);
+  background: repeating-conic-gradient(
+    from -3.75deg at var(--hub, 78%) 50%,
+    var(--light) 0 7.5deg,
+    var(--dark) 0 15deg
+  );
+}
+.shop {
+  background: radial-gradient(circle, rgb(0 0 0 / 0.5) 0.42cqw, transparent 0.5cqw) 0 0 / 3.4cqw 3.4cqw
+    color-mix(in srgb, theme("colors.primary.900") 72%, black);
+}
+/* An odd number of stripes, so that the awning ends in the color it starts with. */
+.shop::before {
+  --stripe: calc(100% / 21);
+  position: absolute;
+  height: 5cqw;
+  background: repeating-linear-gradient(
+    to right,
+    theme("colors.failure.700") 0 var(--stripe),
+    white var(--stripe) calc(var(--stripe) * 2)
+  );
+  content: "";
+  inset: 0 0 auto;
+  mask:
+    linear-gradient(black, black) top / 100% 2.6cqw no-repeat,
+    radial-gradient(ellipse 50% 100% at 50% 0, black 97%, transparent) 0 2.5cqw / var(--stripe) 2.5cqw repeat-x;
+}
+.cards {
+  --line: color-mix(in srgb, theme("colors.primary.900") 60%, theme("colors.primary.500"));
+  background:
+    repeating-linear-gradient(45deg, var(--line) 0 0.25cqw, transparent 0.25cqw 3cqw),
+    repeating-linear-gradient(-45deg, var(--line) 0 0.25cqw, transparent 0.25cqw 3cqw),
+    color-mix(in srgb, theme("colors.primary.900") 65%, black);
+}
+.rock {
+  background: color-mix(in srgb, theme("colors.warning.900") 88%, black);
+}
+.rock path {
+  fill: color-mix(in srgb, theme("colors.warning.900") 66%, black);
+}
+.rock path:nth-child(3n + 2) {
+  fill: color-mix(in srgb, theme("colors.warning.900") 80%, black);
+}
+.rock path:nth-child(3n) {
+  fill: color-mix(in srgb, theme("colors.warning.900") 52%, black);
+}
+@container (max-width: 479px) {
+  .wheel {
+    background: repeating-conic-gradient(from -3.75deg at 50% 72%, var(--light) 0 7.5deg, var(--dark) 0 15deg);
+  }
+}
+
+.podium {
+  display: grid;
+  min-height: 40cqw;
+  grid-auto-columns: minmax(0, 24cqw);
+  grid-auto-flow: column;
+  align-items: end;
+  justify-content: center;
+  gap: 1.5cqw;
+}
+.podium li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  animation: rise 0.7s cubic-bezier(0.3, 1.4, 0.6, 1) 0.9s backwards;
+}
+.podium li[data-rank="2"] {
+  animation-delay: 0.5s;
+}
+.podium li[data-rank="3"] {
+  animation-delay: 0.1s;
+}
+.podium li > span {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: max(1rem, 3cqw);
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.podium li > div {
+  display: flex;
+  width: 100%;
+  height: max(5.2rem, 20cqw);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.podium li[data-rank="2"] > div {
+  height: max(4.2rem, 16cqw);
+}
+.podium li[data-rank="3"] > div {
+  height: max(3.3rem, 13cqw);
+}
+.podium b {
+  font-size: 6cqw;
+  line-height: 1.1;
+}
+.podium small {
+  font-size: max(0.9rem, 2.6cqw);
+  line-height: 1.1;
+}
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2em 1.2em;
+  padding-top: 1.5cqw;
+  font-size: max(0.95rem, 2.2cqw);
+  text-transform: uppercase;
+}
+.podiumCritter {
+  width: 15cqw;
+  height: 15cqw;
+}
+.crown {
+  width: 8cqw;
+  margin-bottom: 0.5cqw;
+  animation: breathe 1.4s ease-in-out infinite;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+}
+
+.titleScene {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.floater {
+  position: absolute;
+  top: 100%;
+  width: 5vh;
+  height: 5vh;
+  opacity: 0.35;
+  animation: float 16s linear infinite;
+}
+@keyframes float {
+  to {
+    transform: translateY(-120vh) rotate(360deg);
+  }
+}
+.titleLogo {
+  animation: sway 5s ease-in-out infinite;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg) scale(1.02);
+  }
+}
+.joined {
+  animation: enter 0.5s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character *,
+  .stageRight,
+  .podium li,
+  .crown,
+  .titleLogo,
+  .joined {
+    animation: none !important;
+    transition: none;
+  }
+  .floater {
+    display: none;
+  }
+}
+
+/* Waits a moment, so it does not flash by while the room is loading. */
+.noRoom {
+  animation: noRoom 0.3s 0.6s both;
+}
+@keyframes noRoom {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
