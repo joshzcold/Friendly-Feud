@@ -174,6 +174,38 @@ test("effects: card games fit every screen with their characters, up to the podi
   await fitsEveryScreen(board);
 });
 
+test("effects: the host can hide the mascot and the player characters separately", async ({ browser }) => {
+  const { host, board, players } = await openRoom(browser, "price-pokemon", ["Ann"]);
+  const mascot = board.locator("[data-mascot]");
+  const critters = board.locator("[data-critter]");
+  await host.locator("#partyStart").click();
+  await expect(mascot).toBeVisible();
+  await host.locator("#hideMascot").click();
+  await expect(host.locator("#hideMascot")).toBeChecked();
+  await expect(mascot).toHaveCount(0);
+  await expect(critters.first()).toBeVisible();
+
+  await host.locator("#hideCharacters").click();
+  for (const page of [board, host, players[0]]) await expect(page.locator("[data-critter]")).toHaveCount(0);
+  await board.reload();
+  await expect(board.locator("#priceStatus")).toBeVisible();
+  await expect(board.locator("[data-mascot], [data-critter]")).toHaveCount(0);
+
+  await host.reload();
+  await expect(host.locator("#hideCharacters")).toBeChecked();
+  await host.locator("#hideMascot").click();
+  await expect(mascot).toBeVisible();
+  await expect(critters).toHaveCount(0);
+  await host.locator("#hideCharacters").click();
+  await expect(players[0].locator("[data-critter]").first()).toBeVisible();
+});
+
+test("effects: only card games offer to hide the characters", async ({ browser }) => {
+  const { host } = await openRoom(browser, "price", []);
+  await expect(host.locator("#hideCode")).toBeVisible();
+  await expect(host.locator("#hideMascot, #hideCharacters")).toHaveCount(0);
+});
+
 test("effects: reduced motion skips the count up", async ({ browser }) => {
   const { host, board } = await openRoom(browser, "price", [], { reducedMotion: "reduce" });
   await loadCards(host, board, [35]);

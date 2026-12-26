@@ -46,18 +46,24 @@ type Server struct {
 }
 
 type Room struct {
-	mu         sync.Mutex
-	code       string
-	hostToken  string
-	game       string
-	pack       string // built-in pack in play, or "" for an uploaded one
-	upload     []byte // the uploaded pack, kept for playing it again
-	engine     Engine
-	theme      string // chosen by the host for the game window, or "" to leave it alone
-	table      Table
-	conns      map[*conn]Actor
-	lastActive time.Time
-	closed     bool
+	mu               sync.Mutex
+	code             string
+	hostToken        string
+	game             string
+	pack             string // built-in pack in play, or "" for an uploaded one
+	upload           []byte // the uploaded pack, kept for playing it again
+	engine           Engine
+	theme            string // chosen by the host for the game window, or "" to leave it alone
+	mascotHidden     bool
+	charactersHidden bool   // the little ones that stand for players
+	codeHidden       bool   // from the game window
+	logo             string // id of the uploaded logo, or ""
+	music            music
+	media            map[string]picture // the uploaded logo and track
+	table            Table
+	conns            map[*conn]Actor
+	lastActive       time.Time
+	closed           bool
 }
 
 type conn struct {
@@ -77,6 +83,7 @@ type inbound struct {
 	Token   string          `json:"token"`
 	Move    string          `json:"move"`
 	Points  int             `json:"points"`
+	Hidden  bool            `json:"hidden"`
 	Payload json.RawMessage `json:"payload"`
 }
 
@@ -101,6 +108,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 		w.Write(pack)
 	})
 	mux.HandleFunc("GET /api/party/pictures/{room}/{id}", s.servePicture)
+	mux.HandleFunc("GET /api/party/media/{room}/{id}", s.serveMedia)
 	s.cards.register(mux)
 	go func() {
 		for range time.Tick(time.Minute) {
@@ -158,7 +166,7 @@ func (s *Server) createRoom(game, pack string) (*Room, error) {
 	} else if err := loadBuiltIn(engine, game, pack); err != nil {
 		return nil, err
 	}
-	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, conns: map[*conn]Actor{}, lastActive: time.Now()}
+	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, music: music{Volume: defaultVolume}, conns: map[*conn]Actor{}, lastActive: time.Now()}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	room.code = newCode()
@@ -199,7 +207,8 @@ func (r *Room) broadcast() {
 		c.push(map[string]any{
 			"action": "state",
 			"state": map[string]any{
-				"room": r.code, "game": r.game, "pack": r.pack, "role": who.Role, "you": who.ID, "theme": r.theme,
+				"room": r.code, "game": r.game, "pack": r.pack, "role": who.Role, "you": who.ID, "theme": r.theme, "mascotHidden": r.mascotHidden, "charactersHidden": r.charactersHidden,
+				"codeHidden": r.codeHidden, "logo": r.logo, "music": r.music,
 				"players": r.table.Players, "cue": r.table.Cue, "view": r.engine.View(&r.table, who),
 			},
 		})
@@ -441,6 +450,18 @@ func (r *Room) act(who Actor, in inbound) error {
 			return errBadInput
 		}
 		r.theme = in.Name
+	case "hide_characters":
+		r.charactersHidden = in.Hidden
+	case "hide_mascot":
+		r.mascotHidden = in.Hidden
+	case "hide_code":
+		r.codeHidden = in.Hidden
+	case "upload_logo":
+		return r.swapMedia(&r.logo, in.Payload, decodePicture)
+	case "upload_music":
+		return r.swapMedia(&r.music.Track, in.Payload, decodeTrack)
+	case "set_music":
+		return r.setMusic(in.Payload)
 	case "replay":
 		return r.replay()
 	case "adjust_score":

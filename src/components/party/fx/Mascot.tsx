@@ -93,9 +93,13 @@ const mascots: Record<MascotId, (props: { mood: Mood }) => ReactNode> = {
   pokemon: Monster,
 };
 
-/** Only the trading card games have a mascot. */
-export const mascotFor = (state: PartyState | null): MascotId | null =>
+/** Only the trading card games have characters, and the host can hide them. */
+export const cardsOf = (state: PartyState | null): MascotId | null =>
   state?.game === "price" ? state.view.cards || null : null;
+
+export const mascotFor = (state: PartyState | null) => (state?.mascotHidden ? null : cardsOf(state));
+
+export const showsCharacters = (state: PartyState | null) => cardsOf(state) !== null && !state?.charactersHidden;
 
 export default function Mascot({ id, mood, className = "" }: { id: MascotId; mood: Mood; className?: string }) {
   const Character = mascots[id];

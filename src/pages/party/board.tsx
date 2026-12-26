@@ -1,20 +1,26 @@
+import BoardMusic from "@/components/party/BoardMusic";
+import { setFor } from "@/components/party/fx/Backdrop";
 import { CastContext } from "@/components/party/fx/BoardFrame";
 import Critter, { CharactersContext } from "@/components/party/fx/Critter";
 import fx from "@/components/party/fx/fx.module.css";
-import { mascotFor } from "@/components/party/fx/Mascot";
+import { mascotFor, showsCharacters } from "@/components/party/fx/Mascot";
 import Particles, { shapeFor, type Burst } from "@/components/party/fx/Particles";
+import Room from "@/components/party/fx/Room";
+import roomCss from "@/components/party/fx/room.module.css";
 import { GameBoard } from "@/components/party/GameStage";
 import css from "@/components/party/party.module.css";
 import PartyLogo from "@/components/party/PartyLogo";
+import RoomLogo from "@/components/party/RoomLogo";
 import Scoreboard from "@/components/party/Scoreboard";
 import ScaleToFit from "@/components/ScaleToFit";
 import StrikeOverlay from "@/components/StrikeOverlay";
 import RoomCode from "@/components/Title/RoomCode";
-import { partyGames } from "@/lib/party/games";
 import { playMoment } from "@/lib/party/sounds";
+import { neutralButtonClass } from "@/lib/party/styles";
 import { moodOf, reducedMotion, rollMs, useMoment, useSettled, type Moment } from "@/lib/party/useMoment";
 import { useParty } from "@/lib/party/useParty";
 import { PartyState } from "@/types/party";
+import { LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import Head from "next/head";
 import { useRouter } from "next/router";
@@ -24,6 +30,7 @@ import { useTranslation } from "react-i18next";
 const MAX_SIDE_PLAYERS = 10;
 const ROOMY_SIDE_PLAYERS = 6;
 const STRIKE_MS = 1000;
+const CLOSE_MS = 300;
 const SHAKES = ["wrong", "spill", "buzz", "motherlode"];
 const FLOATERS = [6, 17, 29, 41, 52, 63, 74, 85, 94];
 
@@ -52,6 +59,12 @@ function burstFor(state: PartyState | null, { id, name, heat }: Moment): Burst |
   }
 }
 
+/** Browsers may refuse to close a window that a person opened, so that one goes to the lobby. */
+function closeWindow() {
+  window.close();
+  setTimeout(() => window.location.assign("/party"), CLOSE_MS);
+}
+
 export default function PartyBoardPage() {
   const { t } = useTranslation();
   const { query } = useRouter();
@@ -63,7 +76,8 @@ export default function PartyBoardPage() {
   const settled = useSettled(state);
   const moment = useMoment(state, connected);
   const mascot = mascotFor(state);
-  const cast = useMemo(() => mascot && { mascot, moment }, [mascot, moment]);
+  const characters = showsCharacters(state);
+  const cast = useMemo(() => (mascot || characters ? { mascot, moment } : null), [mascot, characters, moment]);
 
   useEffect(() => {
     if (room) enter({ action: "watch_room", room });
@@ -94,22 +108,38 @@ export default function PartyBoardPage() {
     return () => clearTimeout(timer);
   }, [strike]);
 
-  const title = t(partyGames.find((game) => game.id === state?.game)?.title ?? "");
   const players = settled?.players ?? [];
   const showTitle = state?.view.phase === "ready";
   const sides = players.length > 0 && players.length <= MAX_SIDE_PLAYERS;
+  // The green screen has to stay one flat color.
+  const scenery = state ? setFor(state) : "lobby";
+  const place = showTitle || theme === "chromaKey" ? null : scenery;
   const board = state && <GameBoard key={state.game} state={state} move={() => {}} />;
 
   return (
-    <CharactersContext value={Boolean(mascot)}>
-      <main className={`${theme ?? "default"} game-screen ${css.page}`} data-moment={moment.name}>
+    <CharactersContext value={characters}>
+      <main
+        className={`${theme ?? "default"} game-screen ${css.page} ${place ? roomCss.inside : ""}`}
+        data-moment={moment.name}
+      >
         <Head>
           <title>{t("Party games")}</title>
         </Head>
+        {place && <Room set={place} />}
         {!connected && <p className={css.offline}>{t("Reconnecting")}</p>}
         <StrikeOverlay count={strike ? 1 : null} />
         <Particles burst={burstFor(state, moment)} />
-        {!state && <p className="p-8 text-center text-3xl text-foreground">{t("This window needs an open room")}</p>}
+        {state && <BoardMusic state={state} />}
+        {!state && (
+          <div className={`flex h-screen flex-col items-center justify-center gap-8 p-8 text-center ${fx.noRoom}`}>
+            <PartyLogo title={t("Party games")} className="w-full max-w-md" />
+            <p className="text-3xl font-bold">{t("This window needs an open room")}</p>
+            <button id="boardQuit" className={`${neutralButtonClass} px-8 text-xl`} onClick={closeWindow}>
+              <LogOut size={24} />
+              {t("Quit")}
+            </button>
+          </div>
+        )}
         {state && showTitle && (
           <div className="title-page-background flex h-screen flex-col items-center justify-center gap-[3vh] overflow-y-auto bg-gradient-to-t from-primary-900 via-primary-200 to-primary-900 p-5">
             <div className={fx.titleScene}>
@@ -135,15 +165,12 @@ export default function PartyBoardPage() {
                 </svg>
               ))}
             </div>
-            <PartyLogo
-              game={state.game}
-              cards={state.game === "price" ? state.view.cards : ""}
-              title={title}
-              className={`relative min-h-24 w-full max-w-5xl shrink ${fx.titleLogo}`}
-            />
-            <div className="relative">
-              <RoomCode code={state.room} />
-            </div>
+            <RoomLogo state={state} className={`relative min-h-24 w-full max-w-5xl shrink ${fx.titleLogo}`} />
+            {!state.codeHidden && (
+              <div className="relative">
+                <RoomCode code={state.room} />
+              </div>
+            )}
             <ul className="relative flex flex-wrap justify-center gap-2">
               {players.map((player) => (
                 <li
@@ -159,16 +186,18 @@ export default function PartyBoardPage() {
         )}
         {state && !showTitle && (
           <>
-            <p className="absolute right-2 top-2 rounded-lg bg-secondary-500 px-3 py-1 font-bold uppercase text-foreground shadow-md">
-              {state.room}
-            </p>
+            {!state.codeHidden && (
+              <p className="absolute right-2 top-2 rounded-lg bg-secondary-500 px-4 py-1 text-2xl font-bold uppercase text-foreground shadow-md">
+                {state.room}
+              </p>
+            )}
             <div ref={stage} className="h-screen w-screen p-[2vw]">
               <ScaleToFit contain className="flex h-full w-full items-center justify-center">
                 <div
                   className={css.projector}
                   data-sides={sides}
                   data-crowded={players.length > ROOMY_SIDE_PLAYERS}
-                  data-characters={Boolean(mascot)}
+                  data-characters={Boolean(cast)}
                 >
                   {sides && (
                     <Scoreboard

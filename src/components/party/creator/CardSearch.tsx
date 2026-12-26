@@ -14,6 +14,7 @@ import {
 import { inputClass } from "@/lib/party/styles";
 import { Dices, Search } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/router";
 import { KeyboardEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,16 +23,18 @@ const SEARCH_DELAY_MS = 200;
 const MIN_LETTERS = 2;
 
 interface CardSearchProps {
-  initialKind?: CardKind;
   onAdd: (cards: CardPack) => void;
 }
 
 /** Pokémon sets often hold several cards with the same name, which only their numbers tell apart. */
 const cardNumber = (ref: string) => (ref.startsWith("pokemon:") ? `#${ref.slice(ref.lastIndexOf("-") + 1)}` : "");
 
-export default function CardSearch({ initialKind = "magic", onAdd }: CardSearchProps) {
+export default function CardSearch({ onAdd }: CardSearchProps) {
   const { t, i18n } = useTranslation();
-  const [kind, setKind] = useState(initialKind);
+  const router = useRouter();
+  const [picked, setPicked] = useState<CardKind>("magic");
+  const only = cardKinds.find(({ id }) => id === router.query.cards)?.id;
+  const kind = only ?? picked;
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; cards: CardResult[] }>();
   const [active, setActive] = useState(0);
@@ -96,18 +99,20 @@ export default function CardSearch({ initialKind = "magic", onAdd }: CardSearchP
   return (
     <Panel icon={<Search size={20} />} title={t("Add trading cards")}>
       <div className="mb-3 flex flex-wrap gap-2">
-        {cardKinds.map(({ id, title }) => (
-          <ControlButton
-            key={id}
-            id={`cards-${id}`}
-            size="sm"
-            active={kind === id}
-            aria-pressed={kind === id}
-            onClick={() => setKind(id)}
-          >
-            {t(title)}
-          </ControlButton>
-        ))}
+        {cardKinds
+          .filter(({ id }) => !only || id === only)
+          .map(({ id, title }) => (
+            <ControlButton
+              key={id}
+              id={`cards-${id}`}
+              size="sm"
+              active={kind === id}
+              aria-pressed={kind === id}
+              onClick={() => setPicked(id)}
+            >
+              {t(title)}
+            </ControlButton>
+          ))}
         <ControlButton
           id="cardRandom"
           size="sm"

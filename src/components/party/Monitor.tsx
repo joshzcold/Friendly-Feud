@@ -21,23 +21,31 @@ export default function Monitor({ text, id, active = false, reserve = text }: Mo
   );
 }
 
-interface BoardTopProps extends MonitorProps {
-  multiplier?: string;
+interface BoardTopProps {
+  /** The number that matters right now, if there is one. */
+  monitor?: MonitorProps;
   /** Says what the number means. */
   label?: string;
+  multiplier?: string;
   children: ReactNode;
 }
 
-/** The total above the board with the category and status lines under it. */
-export function BoardTop({ multiplier, label, children, ...monitor }: BoardTopProps) {
+/** The bar across the top of a board: what is going on at the left, the number it is about at the right. */
+export function BoardTop({ monitor, label, multiplier, children }: BoardTopProps) {
   return (
-    <div className={css.top}>
-      <div className={css.topBox}>
-        <Monitor {...monitor} />
-        {label && <p className={css.monitorLabel}>{label}</p>}
-        {multiplier && <span className={css.multiplier}>{multiplier}</span>}
-      </div>
-      {children}
-    </div>
+    <>
+      <div className={css.topText}>{children}</div>
+      {monitor && (
+        <div className={css.topBox}>
+          {(label || multiplier) && (
+            <p className={css.monitorLabel}>
+              {label}
+              {multiplier && <b>{multiplier}</b>}
+            </p>
+          )}
+          <Monitor {...monitor} />
+        </div>
+      )}
+    </>
   );
 }

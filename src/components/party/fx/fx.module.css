@@ -179,9 +179,73 @@
   }
 }
 
+/* The sets. Rays from the hub of the wheel, a shop with an awning, the back of a card, and layers of rock. */
+.wheel,
+.shop,
+.cards,
+.rock {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wheel {
+  --dark: color-mix(in srgb, theme("colors.primary.900") 45%, black);
+  --light: color-mix(in srgb, theme("colors.primary.900") 80%, black);
+  background: repeating-conic-gradient(
+    from -3.75deg at var(--hub, 78%) 50%,
+    var(--light) 0 7.5deg,
+    var(--dark) 0 15deg
+  );
+}
+.shop {
+  background: radial-gradient(circle, rgb(0 0 0 / 0.5) 0.42cqw, transparent 0.5cqw) 0 0 / 3.4cqw 3.4cqw
+    color-mix(in srgb, theme("colors.primary.900") 72%, black);
+}
+/* An odd number of stripes, so that the awning ends in the color it starts with. */
+.shop::before {
+  --stripe: calc(100% / 21);
+  position: absolute;
+  height: 5cqw;
+  background: repeating-linear-gradient(
+    to right,
+    theme("colors.failure.700") 0 var(--stripe),
+    white var(--stripe) calc(var(--stripe) * 2)
+  );
+  content: "";
+  inset: 0 0 auto;
+  mask:
+    linear-gradient(black, black) top / 100% 2.6cqw no-repeat,
+    radial-gradient(ellipse 50% 100% at 50% 0, black 97%, transparent) 0 2.5cqw / var(--stripe) 2.5cqw repeat-x;
+}
+.cards {
+  --line: color-mix(in srgb, theme("colors.primary.900") 60%, theme("colors.primary.500"));
+  background:
+    repeating-linear-gradient(45deg, var(--line) 0 0.25cqw, transparent 0.25cqw 3cqw),
+    repeating-linear-gradient(-45deg, var(--line) 0 0.25cqw, transparent 0.25cqw 3cqw),
+    color-mix(in srgb, theme("colors.primary.900") 65%, black);
+}
+.rock {
+  background: color-mix(in srgb, theme("colors.warning.900") 88%, black);
+}
+.rock path {
+  fill: color-mix(in srgb, theme("colors.warning.900") 66%, black);
+}
+.rock path:nth-child(3n + 2) {
+  fill: color-mix(in srgb, theme("colors.warning.900") 80%, black);
+}
+.rock path:nth-child(3n) {
+  fill: color-mix(in srgb, theme("colors.warning.900") 52%, black);
+}
+@container (max-width: 479px) {
+  .wheel {
+    background: repeating-conic-gradient(from -3.75deg at 50% 72%, var(--light) 0 7.5deg, var(--dark) 0 15deg);
+  }
+}
+
 .podium {
   display: grid;
-  min-height: 50cqw;
+  min-height: 40cqw;
   grid-auto-columns: minmax(0, 24cqw);
   grid-auto-flow: column;
   align-items: end;
@@ -306,5 +370,16 @@
   }
   .floater {
     display: none;
+  }
+}
+
+/* Waits a moment, so it does not flash by while the room is loading. */
+.noRoom {
+  animation: noRoom 0.3s 0.6s both;
+}
+@keyframes noRoom {
+  from {
+    visibility: hidden;
+    opacity: 0;
   }
 }

@@ -1,13 +1,15 @@
+import { setFor } from "@/components/party/fx/Backdrop";
 import { CharactersContext } from "@/components/party/fx/Critter";
-import { mascotFor } from "@/components/party/fx/Mascot";
+import { showsCharacters } from "@/components/party/fx/Mascot";
 import Particles, { shapeFor } from "@/components/party/fx/Particles";
+import Room from "@/components/party/fx/Room";
+import roomCss from "@/components/party/fx/room.module.css";
 import { GameBoard, GameControls } from "@/components/party/GameStage";
 import HostConsole from "@/components/party/HostConsole";
 import Lobby from "@/components/party/Lobby";
 import css from "@/components/party/party.module.css";
-import PartyLogo from "@/components/party/PartyLogo";
+import RoomLogo from "@/components/party/RoomLogo";
 import Scoreboard from "@/components/party/Scoreboard";
-import { partyGames } from "@/lib/party/games";
 import { useSettled } from "@/lib/party/useMoment";
 import { useParty } from "@/lib/party/useParty";
 import { SendMove } from "@/types/party";
@@ -15,7 +17,7 @@ import Head from "next/head";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-const MAX_PHONE_SCORES = 3;
+const MAX_PHONE_SCORES = 2;
 
 export default function PartyPage() {
   const { t } = useTranslation();
@@ -51,11 +53,12 @@ export default function PartyPage() {
     players.length > MAX_PHONE_SCORES ? players.filter((player) => player.id === state?.you) : players;
 
   return (
-    <CharactersContext value={mascotFor(state) !== null}>
-      <main className={css.page}>
+    <CharactersContext value={showsCharacters(state)}>
+      <main className={`${css.page} ${state?.role === "host" ? "" : roomCss.inside}`}>
         <Head>
           <title>{t("Party games")}</title>
         </Head>
+        {state?.role !== "host" && <Room set={state ? setFor(state) : "lobby"} />}
         {!connected && <p className={css.offline}>{t("Reconnecting")}</p>}
         {!state && (
           <Lobby
@@ -69,15 +72,11 @@ export default function PartyPage() {
         {state?.role === "player" && (
           <div className={`${css.phone} mx-auto flex max-w-3xl flex-col gap-3 p-3`}>
             <header className="flex items-center justify-between gap-3">
-              <PartyLogo
-                game={state.game}
-                cards={state.game === "price" ? state.view.cards : ""}
-                title={t(partyGames.find((game) => game.id === state.game)?.title ?? "")}
-                className={css.phoneLogo}
-              />
+              <RoomLogo state={state} className={`max-w-28 ${css.phoneLogo}`} />
+              <Scoreboard state={settled ?? state} players={phoneScores} />
               <button
                 id="partyLeave"
-                className="w-24 shrink-0 rounded-lg bg-secondary-500 p-2 font-bold uppercase text-foreground shadow-md hover:bg-secondary-200"
+                className="w-20 shrink-0 rounded-lg bg-secondary-500 p-2 font-bold uppercase text-foreground shadow-md hover:bg-secondary-200"
                 onClick={() => window.confirm(t("Leave this game?")) && send({ action: "quit" })}
               >
                 {t("Quit")}
@@ -86,7 +85,6 @@ export default function PartyPage() {
             {gains > 0 && state.game !== "price" && (
               <Particles burst={{ id: gains, shape: shapeFor(state), pattern: "burst", count: 28 }} />
             )}
-            <Scoreboard state={settled ?? state} players={phoneScores} />
             <GameBoard key={`${state.game}-board`} state={state} move={move} />
             <GameControls key={`${state.game}-controls`} state={state} move={move} />
           </div>

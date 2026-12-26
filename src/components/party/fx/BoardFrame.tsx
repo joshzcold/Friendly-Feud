@@ -1,15 +1,16 @@
 import { placeOf, winnersOf } from "@/lib/party/ranking";
 import { Moment, Mood, moodOf } from "@/lib/party/useMoment";
 import { PartyPlayer } from "@/types/party";
-import { ComponentProps, createContext, useContext } from "react";
+import { ComponentProps, createContext, ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import partyCss from "../party.module.css";
+import Backdrop, { SetName } from "./Backdrop";
 import Critter from "./Critter";
 import css from "./fx.module.css";
 import Mascot from "./Mascot";
 
 interface Cast {
-  mascot: ComponentProps<typeof Mascot>["id"];
+  mascot: ComponentProps<typeof Mascot>["id"] | null;
   moment: Moment;
 }
 
@@ -17,19 +18,44 @@ interface Cast {
 export const CastContext = createContext<Cast | null>(null);
 
 interface BoardFrameProps extends ComponentProps<"div"> {
+  set: SetName;
+  /** How many layers of rock the quarry has. */
+  layers?: number;
+  head?: ReactNode;
+  /** Colors the bar at the top: "go" when it is this player's move, "alert" when somebody buzzed. */
+  tone?: "go" | "alert";
   /** The player in the spotlight, whose character stands beside the mascot. */
   star?: string;
   starMood?: Mood;
 }
 
-export default function BoardFrame({ star, starMood = "idle", className = "", ...props }: BoardFrameProps) {
+export default function BoardFrame({
+  set,
+  layers,
+  head,
+  tone,
+  star,
+  starMood = "idle",
+  className = "",
+  ...props
+}: BoardFrameProps) {
   const cast = useContext(CastContext);
   const mood = cast ? moodOf(cast.moment) : "idle";
   return (
     <div className={partyCss.board}>
-      {cast && <Mascot id={cast.mascot} mood={mood} className={css.stageLeft} />}
+      {cast?.mascot && <Mascot id={cast.mascot} mood={mood} className={css.stageLeft} />}
       {cast && star && <Critter key={star} seed={star} mood={starMood} className={css.stageRight} />}
-      <div className={`${partyCss.frame} ${className}`} {...props} />
+      <div className={partyCss.frame} data-set={set}>
+        {head && (
+          <header className={partyCss.head} data-tone={tone}>
+            {head}
+          </header>
+        )}
+        <div className={partyCss.stage}>
+          <Backdrop set={set} layers={layers} />
+          <div className={`${partyCss.body} ${className}`} {...props} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -46,7 +72,7 @@ export function Ending({ players, you, id }: { players: PartyPlayer[]; you: stri
   if (winners.length === 1) headline = t("{{name}} wins!", { name: names });
   else if (winners.length > 1 && winners.length <= 3) headline = t("A tie between {{names}}", { names });
   return (
-    <div className={partyCss.top}>
+    <div className={partyCss.topText}>
       <p className={`${partyCss.caption} ${partyCss.headline}`} id={id}>
         {headline}
       </p>

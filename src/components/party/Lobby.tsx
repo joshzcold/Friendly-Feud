@@ -10,6 +10,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import BetaBadge from "./BetaBadge";
 import css from "./party.module.css";
 import PartyLogo from "./PartyLogo";
 
@@ -67,15 +68,16 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-5">
-      <div className="flex w-full flex-col items-center justify-between gap-2 sm:flex-row">
+      <div className="order-last flex w-full flex-row flex-wrap items-center justify-center gap-3 rounded-2xl bg-secondary-200 px-4 py-2 sm:order-none sm:justify-between">
         <LanguageSwitcher />
         <ThemeSwitcher game={themeState} setGame={setThemeState} send={() => {}} />
         <Link className="rounded bg-secondary-500 px-5 py-2 text-lg text-foreground hover:shadow-md" href="/">
           {t("Friendly Feud")}
         </Link>
       </div>
-      <h1>
-        <PartyLogo title={t("Party games")} className="mx-auto w-full max-w-md" />
+      <h1 className="relative mx-auto w-full max-w-56 sm:max-w-md">
+        <PartyLogo title={t("Party games")} className="w-full" />
+        <BetaBadge className="absolute right-0 top-0 rotate-6 sm:right-4 sm:top-2 sm:text-2xl" />
       </h1>
       {previousRoom && (
         <button
@@ -86,12 +88,15 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
           {t("Return to room {{room}}", { room: previousRoom })}
         </button>
       )}
-      <form className="flex flex-col gap-5" onSubmit={join}>
+      <form
+        className="mx-auto flex w-full max-w-xl flex-col gap-5 rounded-2xl bg-secondary-200 p-5 shadow-lg"
+        onSubmit={join}
+      >
         <label className="flex flex-col">
-          <span className="px-2 uppercase text-foreground">{t("room code")}</span>
+          <span className="block px-2 text-foreground first-letter:uppercase">{t("room code")}</span>
           <input
             id="partyRoomInput"
-            className={`${inputClass} uppercase`}
+            className={`${inputClass} text-center text-4xl font-bold uppercase tracking-[0.3em] placeholder:text-lg placeholder:font-normal placeholder:tracking-normal`}
             value={room}
             maxLength={4}
             autoComplete="off"
@@ -115,13 +120,13 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
         </label>
         <button
           id="partyJoin"
-          className="rounded-md bg-success-300 p-4 text-2xl uppercase text-foreground shadow-md hover:shadow-lg"
+          className="rounded-lg bg-success-700 p-4 text-2xl font-bold uppercase text-white shadow-md hover:bg-success-900"
         >
           {t("play")}
         </button>
       </form>
       <section>
-        <h2 className="mb-3 text-center text-2xl text-foreground">{t("Or host a game")}</h2>
+        <h2 className="mb-3 text-center text-2xl font-bold">{t("Or host a game")}</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {partyGames.map(({ id }) => (
             <HostTile key={id} id={id} onHost={onHost} />

@@ -25,19 +25,96 @@ interface Lettering {
   width: number;
   gap: number;
   maxSize: number;
+  turn: number;
+  font: string;
+  /** The average width of a letter, as a share of the font size. */
+  letter: number;
+  /** From the top to the bottom of each line. */
+  fill: [string, string];
+  /** The outline and the depth behind the letters: a dark shade of the sign they are on. */
+  edge: string;
 }
 
-const OVAL: Lettering = { x: 180, y: 106, width: 230, gap: 52, maxSize: 60 };
+const OVAL: Lettering = {
+  x: 180,
+  y: 106,
+  width: 230,
+  gap: 52,
+  maxSize: 60,
+  turn: -4.3,
+  font: "C059",
+  letter: 0.62,
+  fill: ["#fff1a8", "#ffb81c"],
+  edge: "#001a5c",
+};
 
 type LogoId = PartyGameId | "magic" | "pokemon";
 
 const LETTERING: Record<LogoId, Lettering> = {
-  magic: { x: 172, y: 138, width: 240, gap: 39, maxSize: 41 },
-  pokemon: { x: 168, y: 153, width: 240, gap: 40, maxSize: 42 },
-  wheel: { x: 180, y: 111, width: 245, gap: 37, maxSize: 40 },
-  price: { x: 204, y: 82, width: 250, gap: 48, maxSize: 52 },
-  quarry: { x: 180, y: 118, width: 280, gap: 44, maxSize: 50 },
+  wheel: {
+    x: 180,
+    y: 110,
+    width: 246,
+    gap: 36,
+    maxSize: 41,
+    turn: -4.3,
+    font: "Shrikhand",
+    letter: 0.61,
+    fill: ["#fff1a8", "#ffb81c"],
+    edge: "#001a5c",
+  },
+  price: {
+    x: 206,
+    y: 82,
+    width: 250,
+    gap: 49,
+    maxSize: 46,
+    turn: -4.3,
+    font: "Bowlby One",
+    letter: 0.73,
+    fill: ["#ffffff", "#ffffff"],
+    edge: "#b91c1c",
+  },
+  magic: {
+    x: 176,
+    y: 138,
+    width: 236,
+    gap: 40,
+    maxSize: 48,
+    turn: -2,
+    font: "Berkshire Swash",
+    letter: 0.53,
+    fill: ["#fffbeb", "#fcd34d"],
+    edge: "#1e0a45",
+  },
+  pokemon: {
+    x: 166,
+    y: 151,
+    width: 236,
+    gap: 38,
+    maxSize: 40,
+    turn: -3,
+    font: "Titan One",
+    letter: 0.66,
+    fill: ["#ffffff", "#ffffff"],
+    edge: "#4c1d95",
+  },
+  quarry: {
+    x: 180,
+    y: 119,
+    width: 270,
+    gap: 44,
+    maxSize: 47,
+    turn: 0,
+    font: "Alfa Slab One",
+    letter: 0.6,
+    fill: ["#fff7e6", "#e9c58c"],
+    edge: "#21120a",
+  },
 };
+
+/** How far the depth behind the letters reaches, one step at a time. */
+const DEPTH = [4, 3, 2, 1];
 
 const WEDGES = ["#3669ff", "#039", "#fbbf24", "#3669ff", "#039", "#dc2626"];
 const WEDGE_COUNT = 12;
@@ -226,10 +303,10 @@ function SpellBook({ id }: { id: string }) {
         />
       </g>
       <path d="M 44 86 V 186" stroke="#000" strokeOpacity="0.45" strokeWidth="3" />
-      <g transform="translate(194 136) scale(0.68)" fill="none" stroke="#e9d5ff" strokeOpacity="0.35" strokeWidth="2.6">
+      <g transform="translate(194 136) scale(0.68)" fill="none" stroke="#e9d5ff" strokeOpacity="0.16" strokeWidth="2.6">
         <circle r="64" />
         <circle r="55" />
-        <path d="M 12 -36 A 38 38 0 1 0 36 16 A 32 32 0 1 1 12 -36 Z" fill="#e9d5ff" fillOpacity="0.18" />
+        <path d="M 12 -36 A 38 38 0 1 0 36 16 A 32 32 0 1 1 12 -36 Z" fill="#e9d5ff" fillOpacity="0.08" />
         <circle r="59.5" strokeWidth="5" strokeDasharray="2 13.6" />
       </g>
       <g fill="#d97706" stroke="#000" strokeWidth="2" strokeLinejoin="round">
@@ -317,7 +394,7 @@ export default function PartyLogo({ title, game, cards, className = "" }: PartyL
     quarry: <Quarry id={id} />,
   };
   const logo: LogoId | undefined = cards || game;
-  const { x, y, width, gap, maxSize } = logo ? LETTERING[logo] : OVAL;
+  const { x, y, width, gap, maxSize, turn, font, letter, fill, edge } = logo ? LETTERING[logo] : OVAL;
   return (
     <svg viewBox="0 0 360 212" className={className} role="img" aria-label={title} data-logo={logo}>
       <defs>
@@ -333,18 +410,32 @@ export default function PartyLogo({ title, game, cards, className = "" }: PartyL
           <stop offset="0" stopColor="#f60" />
           <stop offset="1" stopColor="#ffeb00" />
         </linearGradient>
+        <linearGradient id={`${id}letters`} x1="0" y1="0.2" x2="0" y2="0.85">
+          <stop offset="0" stopColor={fill[0]} />
+          <stop offset="1" stopColor={fill[1]} />
+        </linearGradient>
       </defs>
       {logo ? art[logo] : <Oval id={id} />}
-      <g transform={`rotate(-4.3 ${x} ${y})`} fontFamily="C059" fontWeight="700" textAnchor="middle">
+      <g
+        transform={`rotate(${turn} ${x} ${y})`}
+        fontFamily={`"${font}", "C059", serif`}
+        textAnchor="middle"
+        stroke={edge}
+        strokeWidth="6"
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      >
         {lines.map((line, i) => {
-          const size = Math.min(maxSize, width / (line.length * 0.62));
+          const size = Math.min(maxSize, width / (line.length * letter));
           const baseline = y + size * 0.34 + (i - (lines.length - 1) / 2) * gap;
           return (
             <g key={line} fontSize={size}>
-              <text x={x + 3} y={baseline + 3} fill="#404040">
-                {line}
-              </text>
-              <text x={x} y={baseline} fill={`url(#${id}gold)`} stroke="#000" strokeWidth="1.2">
+              {DEPTH.map((step) => (
+                <text key={step} x={x + step * 0.7} y={baseline + step} fill={edge} aria-hidden="true">
+                  {line}
+                </text>
+              ))}
+              <text x={x} y={baseline} fill={`url(#${id}letters)`}>
                 {line}
               </text>
             </g>

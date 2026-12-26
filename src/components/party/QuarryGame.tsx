@@ -43,20 +43,19 @@ export function QuarryBoard({ view, role, you, players, move }: GameViewProps<Qu
 
   if (view.phase === "ready") {
     return (
-      <BoardFrame>
-        <p className={`${css.slot} ${css.open} ${css.question}`}>{t("Waiting for the host to start")}</p>
+      <BoardFrame set="quarry">
+        <p className={`${css.slot} ${css.open} ${css.question}`}>
+          {role === "host" ? t("Start when everyone has joined") : t("Waiting for the host to start")}
+        </p>
       </BoardFrame>
     );
   }
 
   if (view.phase === "done") {
     return (
-      <div>
-        <Ending players={players} you={you} id="quarryStatus" />
-        <BoardFrame>
-          <Podium players={players} />
-        </BoardFrame>
-      </div>
+      <BoardFrame set="quarry" className={css.ending} head={<Ending players={players} you={you} id="quarryStatus" />}>
+        <Podium players={players} />
+      </BoardFrame>
     );
   }
 
@@ -69,38 +68,42 @@ export function QuarryBoard({ view, role, you, players, move }: GameViewProps<Qu
     else if (mine) next = t("Your turn: pick a gem");
     const canPick = role === "host" || (role === "player" && view.picker === you);
     return (
-      <div>
-        <div className={css.top}>
-          <p className={css.status} data-mine={mine && !isEmpty(view)}>
-            {next}
-          </p>
-        </div>
-        <BoardFrame className={css.seams} data-watching={role === "player" && !mine}>
-          {view.seams.map((seam, s) => (
-            <div key={s} className={css.seam} style={{ "--gems": seam.gems.length } as CSSProperties}>
-              <h3 className={`${css.slot} ${css.open}`}>{seam.name}</h3>
-              {seam.gems.map((gem, g) => (
-                <button
-                  key={g}
-                  id={`gem${s}-${g}`}
-                  className={`${css.slot} ${css.gem}`}
-                  disabled={gem.mined || !canPick}
-                  data-mined={gem.mined}
-                  aria-label={`${seam.name} ${gem.value}`}
-                  onClick={() => move("pick", { seam: s, gem: g })}
-                >
-                  {!gem.mined && (
-                    <>
-                      <GemArt color={GEM_COLORS[g % GEM_COLORS.length]} delay={(s + g) * 0.35} />
-                      <span className={css.gemValue}>{gem.value}</span>
-                    </>
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
-        </BoardFrame>
-      </div>
+      <BoardFrame
+        set="quarry"
+        layers={view.seams.length}
+        className={css.seams}
+        data-watching={role === "player" && !mine}
+        tone={mine && !isEmpty(view) ? "go" : undefined}
+        head={
+          <div className={css.topText}>
+            <p className={css.caption}>{next}</p>
+          </div>
+        }
+      >
+        {view.seams.map((seam, s) => (
+          <div key={s} className={css.seam} style={{ "--gems": seam.gems.length } as CSSProperties}>
+            <h3>{seam.name}</h3>
+            {seam.gems.map((gem, g) => (
+              <button
+                key={g}
+                id={`gem${s}-${g}`}
+                className={css.gem}
+                disabled={gem.mined || !canPick}
+                data-mined={gem.mined}
+                aria-label={`${seam.name} ${gem.value}`}
+                onClick={() => move("pick", { seam: s, gem: g })}
+              >
+                {!gem.mined && (
+                  <>
+                    <GemArt color={GEM_COLORS[g % GEM_COLORS.length]} delay={(s + g) * 0.35} />
+                    <span className={css.gemValue}>{gem.value}</span>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        ))}
+      </BoardFrame>
     );
   }
 
@@ -133,83 +136,78 @@ export function QuarryBoard({ view, role, you, players, move }: GameViewProps<Qu
   const writing = view.phase === "stake" || view.phase === "dig";
   const visibleEntries = role === "player" && writing ? [] : (view.entries ?? []);
   const statusLine = (
-    <p
-      className={css.status}
-      id="quarryStatus"
-      data-buzzed={view.phase === "answering"}
-      data-mine={role === "player" && view.buzzed === you && view.phase === "answering"}
-      aria-live="polite"
-    >
+    <p className={css.status} id="quarryStatus" aria-live="polite">
       {status()}
     </p>
   );
+  const caption = isClue ? view.topic : t("The Last Dig");
+  const answering = view.phase === "answering";
+  const head = (
+    <BoardTop monitor={isClue ? { text: t("number", { count: view.value ?? 0 }) } : undefined}>
+      <p className={css.caption}>
+        {caption}
+        {!isClue && view.question && <small>{view.topic}</small>}
+        {view.motherlode && <small>{t("Motherlode, double value")}</small>}
+      </p>
+      {statusLine}
+    </BoardTop>
+  );
   return (
-    <div>
-      {isClue ? (
-        <BoardTop text={t("number", { count: view.value ?? 0 })}>
-          <p className={css.caption}>
-            {view.topic}
-            {role === "player" && ` · ${t("number", { count: view.value ?? 0 })}`}
-          </p>
-          {view.motherlode && <p className={css.caption}>{t("Motherlode, double value")}</p>}
-          {statusLine}
-        </BoardTop>
-      ) : (
-        <div className={css.top}>
-          <p className={css.caption}>{[t("The Last Dig"), view.topic].filter(Boolean).join(" · ")}</p>
-          {statusLine}
-        </div>
-      )}
-      <BoardFrame className={css.clueFrame} data-judging={judging}>
-        <p
-          className={`${css.slot} ${css.open} ${css.question} ${css.unearth}`}
-          id={view.question ? "quarryQuestion" : undefined}
-        >
-          {view.question || view.topic || t("The Last Dig")}
-        </p>
-        {view.answer && role !== "host" && <p className={`${css.slot} ${css.answer} ${css.flip}`}>{view.answer}</p>}
-        {visibleEntries.length > 0 && (
-          <ul className={`${css.rows} ${judging ? css.judging : ""}`}>
-            {visibleEntries.map((entry) => (
-              <li key={entry.id} className={`${css.slot} ${entry.judged ? css.open : ""}`}>
-                <span>
-                  {nameOf(entry.id)}
-                  {entry.answer && `: ${entry.answer}`}
-                </span>
-                {judging && entry.answered && entry.judged && (
-                  <ControlButton size="sm" onClick={() => move("unscore", { id: entry.id })}>
-                    {t("Undo")}
+    <BoardFrame
+      set="quarry"
+      className={css.clueFrame}
+      data-judging={judging}
+      head={head}
+      tone={answering ? (role === "player" && view.buzzed === you ? "go" : "alert") : undefined}
+    >
+      <p
+        className={`${css.slot} ${css.open} ${css.question} ${css.unearth}`}
+        id={view.question ? "quarryQuestion" : undefined}
+      >
+        {view.question || view.topic || t("The Last Dig")}
+      </p>
+      {view.answer && role !== "host" && <p className={`${css.slot} ${css.answer} ${css.flip}`}>{view.answer}</p>}
+      {visibleEntries.length > 0 && (
+        <ul className={`${css.rows} ${judging ? css.judging : ""}`}>
+          {visibleEntries.map((entry) => (
+            <li key={entry.id} className={`${css.slot} ${entry.judged ? css.open : ""}`}>
+              <span>
+                {nameOf(entry.id)}
+                {entry.answer && `: ${entry.answer}`}
+              </span>
+              {judging && entry.answered && entry.judged && (
+                <ControlButton size="sm" onClick={() => move("unscore", { id: entry.id })}>
+                  {t("Undo")}
+                </ControlButton>
+              )}
+              {judging && entry.answered && !entry.judged ? (
+                <div className={css.judge}>
+                  <ControlButton
+                    variant="success"
+                    size="sm"
+                    onClick={() => move("score", { id: entry.id, correct: true })}
+                  >
+                    {t("Correct")}
                   </ControlButton>
-                )}
-                {judging && entry.answered && !entry.judged ? (
-                  <div className={css.judge}>
-                    <ControlButton
-                      variant="success"
-                      size="sm"
-                      onClick={() => move("score", { id: entry.id, correct: true })}
-                    >
-                      {t("Correct")}
-                    </ControlButton>
-                    <ControlButton
-                      variant="danger"
-                      size="sm"
-                      onClick={() => move("score", { id: entry.id, correct: false })}
-                    >
-                      {t("Wrong")}
-                    </ControlButton>
-                  </div>
-                ) : (
-                  entry.answered && entry.answer === undefined && <small>✓</small>
-                )}
-                <b data-result={entry.judged ? (entry.correct ? "right" : "wrong") : undefined}>
-                  {entry.stake === undefined ? "?" : t("number", { count: entry.stake })}
-                </b>
-              </li>
-            ))}
-          </ul>
-        )}
-      </BoardFrame>
-    </div>
+                  <ControlButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => move("score", { id: entry.id, correct: false })}
+                  >
+                    {t("Wrong")}
+                  </ControlButton>
+                </div>
+              ) : (
+                entry.answered && entry.answer === undefined && <small>✓</small>
+              )}
+              <b data-result={entry.judged ? (entry.correct ? "right" : "wrong") : undefined}>
+                {entry.stake === undefined ? "?" : t("number", { count: entry.stake })}
+              </b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </BoardFrame>
   );
 }
 
@@ -337,7 +335,7 @@ function QuarryPlayerControls({ view, you, players, move }: GameViewProps<Quarry
   if (view.phase === "stake" && !entry) {
     return (
       <form className="flex flex-col gap-4" onSubmit={submit(() => move("stake", { amount: Number(stake) }))}>
-        <label className="text-center text-2xl font-bold text-foreground" htmlFor="quarryStake">
+        <label className="text-center text-2xl font-bold" htmlFor="quarryStake">
           {t("Stake {{points}}", { points: t("number", { count: Number(stake) }) })}
         </label>
         <input
@@ -357,7 +355,7 @@ function QuarryPlayerControls({ view, you, players, move }: GameViewProps<Quarry
   }
   if (entry && (view.phase === "stake" || (view.phase === "dig" && entry.answered))) {
     return (
-      <p className="text-center text-3xl font-bold text-foreground" id="quarryMine">
+      <p className="text-center text-3xl font-bold" id="quarryMine">
         {t("You staked {{points}}", { points: t("number", { count: entry.stake ?? 0 }) })}
         {entry.answer && <span className="block text-2xl">{entry.answer}</span>}
       </p>

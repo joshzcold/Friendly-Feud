@@ -7,8 +7,11 @@ These are original games. They share a broad genre with TV game shows, but the n
 puzzles, products and questions are our own. Contributions should keep it that way: no show logos, music, art or
 transcribed clues.
 
-The screens share Friendly Feud's own look: black framed boards, theme colored tiles, score boxes, the oval logo, and
-the admin panels and buttons. Use the theme colors from `tailwind.config.js` so every theme keeps working.
+The screens share Friendly Feud's own look: framed boards, theme colored tiles, score boxes, the oval logo, and
+the admin panels and buttons. Each game stands in its own set (`fx/Backdrop.tsx`): rays around the wheel, a shop with an
+awning, the back of a card, or layers of rock. `fx/Room.tsx` fills the page
+behind the board on the big screen and on phones, except on the green screen theme. The lobby stays plain so the logos
+stand out. Use the theme colors from `tailwind.config.js` so every theme keeps working.
 
 ## Decision: one deployment, one shared engine
 
@@ -29,6 +32,8 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
 - `/api/party/pictures/{room}/{id}` serves a photo from an uploaded price pack. Photos sit in the pack as data URLs and
   follow the Feud logo rules: PNG, JPEG or GIF, up to 2 MB each. A whole pack can be up to 20 MB, and is kept in memory
   until the room closes or another pack is loaded.
+- `/api/party/media/{room}/{id}` serves the host's own logo (the photo rules above) and music (MP3, up to 8 MB). Both are
+  kept in memory with the room, along with the other game window settings: hidden room code, music volume and play state.
 - The server owns all game state. Clients send moves, and the server decides the outcome.
 - `src/lib/party/useMoment.ts` turns the server's cues into moments that the mascots, particles and sounds react to. It
   holds back the outcome of a spin or a reveal until its animation has finished, and `src/components/party/fx/` draws it.

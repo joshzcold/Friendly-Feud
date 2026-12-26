@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { GameBoard, GameControls } from "./GameStage";
 import css from "./party.module.css";
 import RoundNav from "./RoundNav";
+import WindowPanel from "./WindowPanel";
 
 const smallButton = "rounded-lg border-2 p-1.5 text-foreground";
 
@@ -53,6 +54,8 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
   const settling = useSettling(
     [view.phase, "number" in view ? view.number : "", "buzzed" in view ? view.buzzed : ""].join()
   );
+  const cards = state.game === "price" ? state.view.cards : "";
+  const defaultPack = cards ? `price-${cards}` : state.game;
   const running = view.phase !== "ready" && view.phase !== "done";
   const mayReplace = () => !running || window.confirm(t("Stop this game and load something else?"));
 
@@ -122,7 +125,7 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
           <GameBoard key={state.game} state={state} move={move} />
         </Panel>
         <aside className="flex flex-col gap-3">
-          <Panel id="partyControls" className="empty:hidden">
+          <Panel id="partyControls" className="[&:has(>fieldset:empty)]:hidden">
             <fieldset disabled={settling} className="contents">
               <GameControls key={state.game} state={state} move={move} />
               {view.phase === "done" && (
@@ -142,34 +145,38 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
           {state.game === "price" && (
             <Panel icon={<Tag size={20} />} title={t("What to price")}>
               <div className="flex flex-row flex-wrap gap-2">
-                {pricePacks.map((pack) => (
-                  <ControlButton
-                    key={pack.id}
-                    id={`pack-${pack.id}`}
-                    size="sm"
-                    active={state.pack === pack.id}
-                    aria-pressed={state.pack === pack.id}
-                    onClick={() =>
-                      (state.pack !== pack.id || !running) &&
-                      mayReplace() &&
-                      send({ action: "pick_pack", pack: pack.id })
-                    }
-                  >
-                    {t(pack.title)}
-                  </ControlButton>
-                ))}
-                {cardKinds.map(({ id, randomTitle }) => (
-                  <ControlButton
-                    key={id}
-                    id={`random-${id}`}
-                    size="sm"
-                    icon={<Dices size={16} />}
-                    disabled={dealing}
-                    onClick={() => dealRandom(id)}
-                  >
-                    {t(randomTitle)}
-                  </ControlButton>
-                ))}
+                {pricePacks
+                  .filter(({ id }) => id === defaultPack)
+                  .map((pack) => (
+                    <ControlButton
+                      key={pack.id}
+                      id={`pack-${pack.id}`}
+                      size="sm"
+                      active={state.pack === pack.id}
+                      aria-pressed={state.pack === pack.id}
+                      onClick={() =>
+                        (state.pack !== pack.id || !running) &&
+                        mayReplace() &&
+                        send({ action: "pick_pack", pack: pack.id })
+                      }
+                    >
+                      {t(pack.title)}
+                    </ControlButton>
+                  ))}
+                {cardKinds
+                  .filter(({ id }) => id === cards)
+                  .map(({ id, randomTitle }) => (
+                    <ControlButton
+                      key={id}
+                      id={`random-${id}`}
+                      size="sm"
+                      icon={<Dices size={16} />}
+                      disabled={dealing}
+                      onClick={() => dealRandom(id)}
+                    >
+                      {t(randomTitle)}
+                    </ControlButton>
+                  ))}
               </div>
               <label className="mt-3 flex cursor-pointer flex-row items-center gap-3 text-foreground">
                 <input
@@ -234,6 +241,7 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
               {t("Reset scores")}
             </ControlButton>
           </Panel>
+          <WindowPanel state={state} send={send} />
           <Panel icon={<FolderOpen size={20} />} title={t("Your own content")}>
             <p className="mb-3 text-sm text-foreground opacity-80">
               {t("Download the example, edit it and load it back")}
@@ -242,7 +250,7 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
               <a
                 id="partyCreate"
                 className={neutralButtonClass}
-                href={`/party/create?game=${state.game}`}
+                href={`/party/create?game=${state.game}${cards && `&cards=${cards}`}`}
                 target="_blank"
               >
                 <PencilRuler size={18} />
@@ -250,8 +258,8 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
               </a>
               <a
                 className={neutralButtonClass}
-                href={`/api/party/packs/${state.pack || state.game}`}
-                download={`${state.pack || state.game}.json`}
+                href={`/api/party/packs/${state.pack || defaultPack}`}
+                download={`${state.pack || defaultPack}.json`}
               >
                 <Download size={18} />
                 {t("Download example")}

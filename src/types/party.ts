@@ -87,6 +87,15 @@ interface PartyStateBase {
   you: string;
   /** The look the host picked for the game window, or empty. */
   theme: string;
+  mascotHidden: boolean;
+  /** Hides the little characters that stand for players. */
+  charactersHidden: boolean;
+  /** Keeps the room code off the game window. */
+  codeHidden: boolean;
+  /** Id of the host's own logo, or empty. */
+  logo: string;
+  /** `track` is the id of the host's own music, or empty for the built-in tune. */
+  music: { track: string; playing: boolean; volume: number };
   players: PartyPlayer[] | null;
   cue: { seq: number; name: string };
 }
@@ -106,6 +115,7 @@ export type SendMove = (move: string, payload?: Record<string, unknown>) => void
 export interface GameViewProps<View> {
   view: View;
   room: string;
+  codeHidden: boolean;
   role: PartyRole;
   you: string;
   players: PartyPlayer[];

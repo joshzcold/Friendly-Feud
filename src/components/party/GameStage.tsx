@@ -11,6 +11,7 @@ interface GameProps {
 
 const sharedProps = ({ state, move }: GameProps) => ({
   room: state.room,
+  codeHidden: state.codeHidden && state.role === "board",
   role: state.role,
   you: state.you,
   players: state.players ?? [],

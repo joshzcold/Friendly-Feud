@@ -772,3 +772,28 @@ func TestWheelIgnoresADoubleTapOnALetter(t *testing.T) {
 		t.Fatal("a double tap should pay once")
 	}
 }
+
+func TestOnlyTheHostHidesTheCharacters(t *testing.T) {
+	engine, err := newEngine("price")
+	must(t, err)
+	room := &Room{game: "price", engine: engine}
+	hide := inbound{Action: "hide_characters", Hidden: true}
+	rejects(t, room.act(Actor{Role: RolePlayer, ID: "a"}, hide))
+	if room.charactersHidden {
+		t.Fatal("a player hid the characters")
+	}
+	must(t, room.act(Actor{Role: RoleHost}, hide))
+	must(t, room.act(Actor{Role: RoleHost}, inbound{Action: "pick_pack", Pack: "price-magic"}))
+	if !room.charactersHidden {
+		t.Fatal("the choice should outlive a change of pack")
+	}
+	must(t, room.act(Actor{Role: RoleHost}, inbound{Action: "hide_characters"}))
+	if room.charactersHidden {
+		t.Fatal("the characters did not come back")
+	}
+	rejects(t, room.act(Actor{Role: RolePlayer, ID: "a"}, inbound{Action: "hide_mascot", Hidden: true}))
+	must(t, room.act(Actor{Role: RoleHost}, inbound{Action: "hide_mascot", Hidden: true}))
+	if !room.mascotHidden || room.charactersHidden {
+		t.Fatal("the mascot should be hidden on its own")
+	}
+}

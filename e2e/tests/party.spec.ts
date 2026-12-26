@@ -56,7 +56,7 @@ test("price: guesses stay hidden until the reveal", async ({ browser }) => {
   await expect(board.getByText("$35")).toHaveCount(0);
   await bo.locator("#priceGuess").fill("17,50");
   await bo.locator("#priceLock").click();
-  await expect(board.locator("#priceStatus")).toContainText("2 of 2");
+  await expect(board.locator("#priceStatus")).toContainText("Everyone is in!");
   await host.locator("#priceReveal").click();
   await expect(board.locator("#actualPrice")).toHaveText("$35");
   await expect(ann.locator("#myPoints")).toHaveText("+1,500");
@@ -207,16 +207,13 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
   await expect(page.locator("#wheelStatus")).toHaveText("The host solved it");
 });
 
-test("price: the host can switch to a trading card pack", async ({ browser }) => {
-  const { host, board, players } = await openRoom(browser, "price", ["Ann"]);
-  const [ann] = players;
-  host.on("dialog", (dialog) => dialog.accept());
-  for (const [pack, source] of [
-    ["price-magic", "MTGJSON"],
-    ["price-pokemon", "TCGdex"],
-  ]) {
-    await host.locator(`#pack-${pack}`).click();
-    await expect(host.locator(`#pack-${pack}`)).toHaveAttribute("aria-pressed", "true");
+for (const [game, source] of [
+  ["price-magic", "MTGJSON"],
+  ["price-pokemon", "TCGdex"],
+]) {
+  test(`${game}: a round can be played with trading cards`, async ({ browser }) => {
+    const { host, board, players } = await openRoom(browser, game, ["Ann"]);
+    const [ann] = players;
     await host.locator("#partyStart").click();
     await expect(board.locator("main")).toContainText("Item 1 of 10");
     await expect(board.locator("main")).toContainText(source);
@@ -224,8 +221,8 @@ test("price: the host can switch to a trading card pack", async ({ browser }) =>
     await ann.locator("#priceLock").click();
     await host.locator("#priceReveal").click();
     await expect(board.locator("#actualPrice")).toContainText("$");
-  }
-});
+  });
+}
 
 test("price: the host can hide the price from themselves until the reveal", async ({ browser }) => {
   const { host } = await openRoom(browser, "price", []);
@@ -286,6 +283,14 @@ for (const height of [664, 780]) {
     const { host, players } = await openRoom(browser, "wheel", ["Ann", "Bo", "Cy"]);
     const [ann] = players;
     await ann.setViewportSize({ width: 390, height });
+    await host.locator("#partyPack").setInputFiles({
+      name: "pack.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({ puzzles: [{ hint: "Road trip", phrase: "Five more minutes until the next snack stop" }] })
+      ),
+    });
+    await expect(host.locator("#partyRound option")).toHaveCount(2);
     await host.locator("#partyStart").click();
     const wheel = ann.locator("#wheelDial");
     await expect(wheel).toBeInViewport({ ratio: 1 });
@@ -328,7 +333,7 @@ test("price: large numbers are read as typed and can be changed", async ({ brows
   await host.locator("#hidePrice").click();
   await host.locator("#priceReveal").dblclick({ delay: 30 });
   await expect(host.locator("#priceNext")).toBeDisabled();
-  await expect(second.locator("#phonePrice")).toContainText("$");
+  await expect(second.locator("#actualPrice")).toContainText("$");
   await expect(second.locator("#myPoints")).toHaveText("No guess");
   await expect(host.locator("#priceNext")).toBeEnabled();
 });
@@ -421,4 +426,54 @@ test("lobby: rooms open and close in browsers where scrolling returns a promise"
   await page.getByRole("button", { name: "Quit" }).click();
   await expect(page.locator("#host-wheel")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("board: every game stands in its own set, and the green screen stays one flat color", async ({ browser }) => {
+  for (const [game, set] of [
+    ["wheel", "wheel"],
+    ["price", "shop"],
+    ["price-pokemon", "cards"],
+    ["quarry", "quarry"],
+  ]) {
+    const { host, board } = await openRoom(browser, game, []);
+    await host.locator(game === "quarry" ? "#quarryBoard" : "#partyStart").click();
+    await expect(board.locator(`[data-set="${set}"]`)).toBeVisible();
+    await expect(board.locator(`[data-room="${set}"]`)).toBeVisible();
+    await expect(board.locator("main")).toHaveCSS("color", "rgb(255, 255, 255)");
+    await host.locator("#themeSwitcherInput").selectOption("chromaKey");
+    await expect(board.locator("[data-room]")).toHaveCount(0);
+    await expect(board.locator("main")).toHaveCSS("background-color", "rgb(0, 255, 0)");
+    await host.context().close();
+  }
+});
+
+test("the game window can be closed once its room is gone", async ({ browser }) => {
+  const { host } = await openRoom(browser, "wheel", []);
+  host.on("dialog", (dialog) => dialog.accept());
+  const opening = host.context().waitForEvent("page");
+  await host.locator("#partyOpenBoard").click();
+  const board = await opening;
+  await expect(board.locator("[data-logo=wheel]")).toBeVisible();
+  await expect(board.locator("#boardQuit")).toHaveCount(0);
+  await host.locator("#partyQuit").click();
+  const closed = board.waitForEvent("close");
+  await board.locator("#boardQuit").click();
+  await closed;
+});
+
+test("quitting a game window that may not close goes to the lobby", async ({ page }) => {
+  await page.goto("/party");
+  await page.goto("/party/board");
+  await page.evaluate(() => (window.close = () => {}));
+  await page.locator("#boardQuit").click();
+  await expect(page.locator("#partyRoomInput")).toBeVisible();
+});
+
+test("party games are marked as beta in the chosen language", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#partyGamesLink [data-beta]")).toHaveText("Beta");
+  await page.locator("#partyGamesLink").click();
+  await expect(page.locator("h1 [data-beta]")).toHaveText("Beta");
+  await page.locator("#languageInput").selectOption("fr");
+  await expect(page.locator("h1 [data-beta]")).toHaveText("Bêta");
 });

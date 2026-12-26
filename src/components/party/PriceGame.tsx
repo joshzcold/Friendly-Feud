@@ -23,7 +23,7 @@ function useMoney(currency: string) {
     }).format(cents / 100);
 }
 
-export function PriceBoard({ view, room, role, you, players }: GameViewProps<PriceView>) {
+export function PriceBoard({ view, room, codeHidden, role, you, players }: GameViewProps<PriceView>) {
   const { t } = useTranslation();
   const money = useMoney(view.currency);
   const [brokenPhoto, setBrokenPhoto] = useState("");
@@ -35,45 +35,67 @@ export function PriceBoard({ view, room, role, you, players }: GameViewProps<Pri
   const { value, live } = useRollUp(revealed ? cents : undefined);
   const rolling = revealed && value !== cents;
   const results = (view.results ?? []).filter((result) => nameOf(result.id));
-  const guesses = results.filter((result) => !result.skipped).sort((a, b) => a.cents - b.cents);
+  // A phone has no room for a long list, so it shows the best few and its own player.
+  const short = role === "player" && results.length > 4;
+  const listed = short ? results.filter((result, i) => i < 3 || result.id === you) : results;
+  const guesses = results
+    .filter((result) => !result.skipped && (!short || result.id === you))
+    .sort((a, b) => a.cents - b.cents);
   // Phones that went away should not keep everyone waiting.
   const guessing = players.filter((player) => player.connected || view.locked.includes(player.id)).length;
   const allIn = guessing > 0 && view.locked.length >= guessing;
 
+  const set = view.cards ? "cards" : "shop";
   if (view.phase === "ready" || view.phase === "done") {
     return (
-      <div>
-        {view.phase === "done" && <Ending players={players} you={you} id="priceEnding" />}
-        <BoardFrame>
-          {view.phase === "done" && players.length > 0 ? (
-            <Podium players={players} />
-          ) : (
-            <p className={`${css.slot} ${css.open} ${css.question}`}>
-              {view.phase === "ready" ? t("Waiting for the host to start") : "🏁"}
-            </p>
-          )}
-        </BoardFrame>
-      </div>
+      <BoardFrame
+        set={set}
+        className={view.phase === "done" ? css.ending : ""}
+        head={view.phase === "done" && <Ending players={players} you={you} id="priceEnding" />}
+      >
+        {view.phase === "done" && players.length > 0 ? (
+          <Podium players={players} />
+        ) : (
+          <p className={`${css.slot} ${css.open} ${css.question}`}>
+            {view.phase === "done" && "🏁"}
+            {view.phase === "ready" &&
+              (role === "host" ? t("Start when everyone has joined") : t("Waiting for the host to start"))}
+          </p>
+        )}
+      </BoardFrame>
     );
   }
 
+  const head = (
+    <BoardTop
+      monitor={{
+        text: revealed ? money(value) : "?",
+        reserve: revealed ? money(cents) : undefined,
+        id: revealed ? "actualPrice" : undefined,
+        active: revealed && !rolling,
+      }}
+    >
+      <p className={css.caption}>{t("Item {{number}} of {{total}}", { number: view.number, total: view.total })}</p>
+      {!revealed && (
+        <p className={css.status} id="priceStatus" aria-live="polite">
+          {allIn
+            ? t("Everyone is in!")
+            : guessing
+              ? t("{{number}} of {{total}} guesses locked in", { number: view.locked.length, total: guessing })
+              : codeHidden
+                ? t("Waiting for players")
+                : t("Join with room code {{room}}", { room })}
+        </p>
+      )}
+    </BoardTop>
+  );
+
   return (
     <div>
-      <BoardTop
-        text={revealed ? money(value) : "?"}
-        reserve={revealed ? money(cents) : undefined}
-        id={revealed ? "actualPrice" : undefined}
-        active={revealed && !rolling}
-      >
-        <p className={css.caption}>{t("Item {{number}} of {{total}}", { number: view.number, total: view.total })}</p>
-        {!revealed && (
-          <p className={css.status} id="priceStatus" data-ready={allIn} aria-live="polite">
-            {t("{{number}} of {{total}} guesses locked in", { number: view.locked.length, total: guessing })}
-            {allIn && ` · ${t("Everyone is in!")}`}
-          </p>
-        )}
-      </BoardTop>
       <BoardFrame
+        set={set}
+        head={head}
+        tone={allIn && !revealed ? "go" : undefined}
         className={css.priceFrame}
         starMood={results[0]?.bonus ? "party" : "happy"}
         star={revealed && !rolling && results[0]?.points ? results[0].id : undefined}
@@ -129,7 +151,7 @@ export function PriceBoard({ view, room, role, you, players }: GameViewProps<Pri
           {rolling
             ? null
             : revealed
-              ? results.map((result, i) => (
+              ? listed.map((result, i) => (
                   <li
                     key={`result-${result.id}`}
                     className={`${css.slot} ${css.open} ${live ? css.dealt : ""}`}
@@ -157,7 +179,7 @@ export function PriceBoard({ view, room, role, you, players }: GameViewProps<Pri
                 })}
         </ol>
       </BoardFrame>
-      {view.credit && <p className={css.credit}>{view.credit}</p>}
+      {view.credit && role !== "player" && <p className={css.credit}>{view.credit}</p>}
     </div>
   );
 }
@@ -228,7 +250,7 @@ export function PriceControls({ view, role, you, players, move }: GameViewProps<
   const late = { "--roll": `${rollMs(view.cents ?? 0)}ms` } as CSSProperties;
 
   return (
-    <div className="flex flex-col gap-3 text-center text-foreground">
+    <div className="flex flex-col gap-3 text-center">
       {locked && (
         <>
           <p className="text-3xl font-bold" id="myGuess">
@@ -264,13 +286,7 @@ export function PriceControls({ view, role, you, players, move }: GameViewProps<
           {mine && !mine.skipped && (
             <p className="text-2xl">{t("You guessed {{price}}", { price: money(mine.cents) })}</p>
           )}
-          {rolling ? (
-            <p className="text-2xl font-bold">{t("Watch the price climb")}</p>
-          ) : (
-            <p className="text-3xl font-bold" id="phonePrice">
-              {t("It costs {{price}}", { price: money(view.cents ?? 0) })}
-            </p>
-          )}
+          {rolling && <p className="text-2xl font-bold">{t("Watch the price climb")}</p>}
           {mine && (
             <p className={`text-3xl font-bold ${rolling ? css.late : ""}`} style={late} id="myPoints">
               {mine.skipped ? t("No guess") : `+${t("number", { count: mine.points })}`}

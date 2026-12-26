@@ -1,11 +1,13 @@
 package party
 
 import (
+	"bytes"
 	"encoding/base64"
 	"log"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Pictures follow the rules for Feud logos in backend/api/logo.go: the same size limit and the same file types.
@@ -67,8 +69,13 @@ func (s *Server) servePicture(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Content-Type", pic.mime)
+	pic.serve(w, r)
+}
+
+// serve answers range requests too, which some browsers insist on for audio.
+func (p picture) serve(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", p.mime)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
-	w.Write(pic.data)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(p.data))
 }
