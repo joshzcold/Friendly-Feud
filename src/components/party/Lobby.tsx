@@ -10,6 +10,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import css from "./party.module.css";
 import PartyLogo from "./PartyLogo";
 
 interface LobbyProps {
@@ -31,10 +32,10 @@ function HostTile({ id, card, onHost }: HostTileProps) {
   return (
     <button
       id={`host-${card?.pack ?? id}`}
-      className="flex flex-col items-center gap-3 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 text-center text-foreground shadow-sm hover:shadow-lg"
+      className={`${css.hostTile} flex flex-col items-center gap-3 rounded-2xl border-2 border-secondary-500 bg-secondary-200 p-4 text-center text-foreground shadow-sm hover:shadow-lg`}
       onClick={() => onHost(id, card?.pack)}
     >
-      <PartyLogo game={id} cards={card?.cards} title={t(game.title)} className="w-full max-w-64" />
+      <PartyLogo game={id} cards={card?.cards} title={t(game.title)} className={`w-full max-w-64 ${css.tileLogo}`} />
       {card && (
         <b className="flex items-center gap-2 rounded-full bg-primary-700 px-4 py-1 text-white">
           <card.icon size={18} aria-hidden="true" />

@@ -12,11 +12,11 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
 
 ## Decision: one deployment, one shared engine
 
-| Option | Verdict |
-| --- | --- |
-| Extend the Feud `game` struct | Rejected. It is Feud-specific, and every client receives the whole struct, answers included. |
-| One deployment per game plus a shared library | Rejected for now. It adds images, proxies and release steps, and players would need a different URL per game. |
-| One deployment, new `party` package beside Feud | **Chosen.** Feud is untouched, and a room can switch games while keeping its players and scores. |
+| Option                                          | Verdict                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Extend the Feud `game` struct                   | Rejected. It is Feud-specific, and every client receives the whole struct, answers included.                  |
+| One deployment per game plus a shared library   | Rejected for now. It adds images, proxies and release steps, and players would need a different URL per game. |
+| One deployment, new `party` package beside Feud | **Chosen.** Feud is untouched, and a room can switch games while keeping its players and scores.              |
 
 `backend/party` does not import `backend/api`, so it can still be split out later.
 
@@ -30,6 +30,8 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
   follow the Feud logo rules: PNG, JPEG or GIF, up to 2 MB each. A whole pack can be up to 20 MB, and is kept in memory
   until the room closes or another pack is loaded.
 - The server owns all game state. Clients send moves, and the server decides the outcome.
+- `src/lib/party/useMoment.ts` turns the server's cues into moments that the mascots, particles and sounds react to. It
+  holds back the outcome of a spin or a reveal until its animation has finished, and `src/components/party/fx/` draws it.
 - Every client gets a view built for its role, so answers and prices never reach a player's browser early.
 - A game implements the `Engine` interface: `Apply` a move, build a `View`, `Load` a pack, react to `PlayerLeft`.
 
@@ -37,14 +39,21 @@ the admin panels and buttons. Use the theme colors from `tailwind.config.js` so 
 
 **Wheel of Competition**: spin, then guess a letter in a hidden phrase. Vowels are allowed at half value. The wheel
 also has double, slip (lose the turn) and spill (lose the round's points). Solving banks the round's points plus a bonus.
+Players spin by stopping a power bar on their phone. The power decides how far the wheel turns from where it rests, and
+a quarter of the spins slip by one wedge. The wedges that each power would reach are printed under the bar. The host's own spin button is random, for an empty room or a stuck player.
 
-**The Price is Close**: everyone locks in a guess at the same time. Points scale with how close the guess is, high or
-low, with a bonus for landing within 2%. Prices and guesses are rounded up to the nearest dollar.
-The host can hide the price from their own console until the reveal, so they can guess along.
+**The Price is Close**: everyone locks in a guess at the same time. Points scale with how close the guess is, and
+twice the price counts the same as half of it. Landing within 2%, or within a dollar from $10 up, earns a bonus. Prices and guesses are rounded up to the nearest dollar.
+The host can hide the price from their own console until the reveal, so they can guess along. A guess can be changed until the reveal.
 
 **Quiz Quarry**: the trivia board game. Topics are rock seams and deeper gems are worth more. Players buzz in; a wrong
 answer costs half the value and locks that player out of the clue. One hidden motherlode is worth double. The Last Dig
 is a closing question where everyone stakes points in secret.
+The host can take back a judgement or release the buzzer.
+
+The built-in packs hold more than one game needs. `rounds` (wheel and price) and `topics` (quarry) in a pack say how
+many to draw at random, and leaving them out plays everything in order. "Play again" reloads the same pack and sets the
+scores to 0. Players who quit with points keep their seat, so they can come back to it.
 
 ## Product data for The Price is Close
 

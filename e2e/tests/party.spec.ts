@@ -43,6 +43,12 @@ test("wheel: a player spins and solves the phrase", async ({ browser }) => {
 test("price: guesses stay hidden until the reveal", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "price", ["Ann", "Bo"]);
   const [ann, bo] = players;
+  await host.locator("#partyPack").setInputFiles({
+    name: "pack.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ products: [{ name: "Toaster", price: 34.99 }] })),
+  });
+  await expect(host.locator("#pack-price")).toHaveAttribute("aria-pressed", "false");
   await host.locator("#partyStart").click();
   await ann.locator("#priceGuess").fill("34.99");
   await ann.locator("#priceLock").click();
@@ -53,12 +59,13 @@ test("price: guesses stay hidden until the reveal", async ({ browser }) => {
   await expect(board.locator("#priceStatus")).toContainText("2 of 2");
   await host.locator("#priceReveal").click();
   await expect(board.locator("#actualPrice")).toHaveText("$35");
-  await expect(ann.locator("#myPoints")).toHaveText("+1500");
+  await expect(ann.locator("#myPoints")).toHaveText("+1,500");
   await expect(bo.locator("#myPoints")).toHaveText("+514");
 });
 
 test("quarry: buzzing, judging and the last dig", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "quarry", ["Ann", "Bo"]);
+  await host.locator("#quarryBoard").click();
   const [ann, bo] = players;
   await host.locator("#gem0-0").click();
   await expect(ann.locator("#quarryBuzz")).toBeDisabled();
@@ -76,13 +83,19 @@ test("quarry: buzzing, judging and the last dig", async ({ browser }) => {
 
   await host.locator("#quarryLast").click();
   await ann.locator("#quarryStakeSend").click();
+  host.once("dialog", (dialog) => dialog.accept());
   await host.locator("#quarryAsk").click();
   await ann.locator("#quarryAnswer").fill("Mercury");
   await ann.locator("#quarryAnswerSend").click();
   await host.locator("#quarryClose").click();
+  await host.getByRole("button", { name: "Wrong" }).click();
+  await host.getByRole("button", { name: "Undo" }).click();
   await host.getByRole("button", { name: "Correct" }).click();
   await host.locator("#quarryFinish").click();
-  await expect(board.locator("#quarryStatus")).toContainText("closed");
+  await expect(board.locator("#quarryStatus")).toContainText("Bo wins!");
+  await expect(ann.locator("#myPlace")).toContainText("2 of 2");
+  await host.locator("#partyReplay").click();
+  await expect(ann.locator("#partyRules")).toBeVisible();
 });
 
 test("rooms: refresh and custom packs", async ({ browser }) => {
@@ -106,7 +119,7 @@ test("host: moves between rounds and keeps the console on one screen", async ({ 
   const { host, board } = await openRoom(browser, "price", []);
   await host.setViewportSize({ width: 1280, height: 720 });
   await host.locator("#partyStart").click();
-  await expect(host.locator("#partyScreen")).toContainText("Round 1 of");
+  await expect(host.locator("#partyScreen")).toContainText("Item 1 of");
   await host.locator("#partyNext").click();
   await expect(board.locator("main")).toContainText("Item 2 of");
   await host.locator("#partyRound").selectOption("3");
@@ -197,6 +210,7 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
 test("price: the host can switch to a trading card pack", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "price", ["Ann"]);
   const [ann] = players;
+  host.on("dialog", (dialog) => dialog.accept());
   for (const [pack, source] of [
     ["price-magic", "MTGJSON"],
     ["price-pokemon", "TCGdex"],
@@ -229,4 +243,182 @@ test("price: the host can hide the price from themselves until the reveal", asyn
   await expect(host.locator("#secretPrice")).toHaveCount(0);
   await host.locator("#hidePrice").click();
   await expect(host.locator("#secretPrice")).toContainText("$");
+});
+
+test("quarry: the game screen follows the host even before anyone joins", async ({ browser }) => {
+  const { host, board, room } = await openRoom(browser, "quarry", []);
+  await expect(host.locator("#partyScreen")).toContainText("Title Screen");
+  await expect(board.locator("#gem0-0")).toHaveCount(0);
+  await host.locator("#quarryBoard").click();
+  await expect(host.locator("#partyScreen")).toContainText("Quiz Quarry");
+  await expect(board.locator("#gem0-0")).toBeVisible();
+  await expect(board.locator("#gem4-3")).toBeVisible();
+  await expect(board.getByText(room)).toBeVisible();
+  await host.locator("#partyTitle").click();
+  await expect(board.locator("#gem0-0")).toHaveCount(0);
+});
+
+test("wheel: a player's power decides the spin and shows on the game screen", async ({ browser }) => {
+  const { host, board, players } = await openRoom(browser, "wheel", ["Ann", "Bo"]);
+  const [ann, bo] = players;
+  await host.locator("#partyStart").click();
+  await expect(bo.locator("#powerMeter")).toHaveCount(0);
+  await expect(host.locator("#powerMeter")).toHaveCount(0);
+
+  const levels = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    levels.add(await ann.locator("#powerLevel").innerText());
+    await ann.waitForTimeout(130);
+  }
+  expect(levels.size).toBeGreaterThan(2);
+
+  await ann.locator("#wheelSpin").focus();
+  await ann.keyboard.press("Enter");
+  const shown = (await board.locator("#spinPower").textContent()) ?? "";
+  expect(shown).toMatch(/^\d{1,3}%$/);
+  await expect(ann.locator("#spinPower")).toHaveText(shown);
+  await expect(board.locator("#wheelStatus")).toContainText("spinning");
+  await expect(board.locator("#spinPower")).toHaveCount(0, { timeout: 6000 });
+});
+
+for (const height of [664, 780]) {
+  test(`wheel: a ${height}px tall phone shows the wheel before the spin and turns it`, async ({ browser }) => {
+    const { host, players } = await openRoom(browser, "wheel", ["Ann", "Bo", "Cy"]);
+    const [ann] = players;
+    await ann.setViewportSize({ width: 390, height });
+    await host.locator("#partyStart").click();
+    const wheel = ann.locator("#wheelDial");
+    await expect(wheel).toBeInViewport({ ratio: 1 });
+    await expect(ann.locator("#wheelSpin")).toBeInViewport({ ratio: 1 });
+
+    const angle = () =>
+      wheel
+        .locator("g")
+        .first()
+        .evaluate((el) => getComputedStyle(el).transform);
+    await ann.locator("#wheelSpin").click();
+    await expect(ann.locator("#spinPower")).toBeVisible();
+    const angles = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      angles.add(await angle());
+      await ann.waitForTimeout(150);
+    }
+    expect(angles.size).toBeGreaterThan(3);
+    await expect(wheel).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("price: large numbers are read as typed and can be changed", async ({ browser }) => {
+  const { host, players } = await openRoom(browser, "price", ["Ann", "ann"]);
+  const [ann, second] = players;
+  await expect(host.getByTitle("ann 2")).toBeVisible();
+  await host.locator("#partyStart").click();
+  for (const [typed, read] of [
+    ["1,200", "$1,200"],
+    ["$1.500", "$1,500"],
+    ["12 000", "$12,000"],
+    ["1,234.50", "$1,235"],
+  ]) {
+    await ann.locator("#priceGuess").fill(typed);
+    await expect(ann.locator("#priceLock")).toHaveText(`Lock in ${read}`);
+    await ann.locator("#priceLock").click();
+    await expect(ann.locator("#myGuess")).toContainText(read);
+    await ann.locator("#priceChange").click();
+  }
+  await host.locator("#hidePrice").click();
+  await host.locator("#priceReveal").dblclick({ delay: 30 });
+  await expect(host.locator("#priceNext")).toBeDisabled();
+  await expect(second.locator("#phonePrice")).toContainText("$");
+  await expect(second.locator("#myPoints")).toHaveText("No guess");
+  await expect(host.locator("#priceNext")).toBeEnabled();
+});
+
+test("quarry: double clicks on the host console never skip a step", async ({ browser }) => {
+  const { host, board, players } = await openRoom(browser, "quarry", ["Ann"]);
+  const [ann] = players;
+  const twice = async (id: string) => {
+    const box = (await host.locator(id).boundingBox())!;
+    for (let i = 0; i < 2; i++) {
+      await host.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await host.waitForTimeout(150);
+    }
+  };
+  await host.locator("#quarryBoard").click();
+  await host.locator("#gem0-0").click();
+  await expect(host.locator("#quarryOpen")).toBeEnabled();
+  await twice("#quarryOpen");
+  await expect(ann.locator("#quarryBuzz")).toBeEnabled();
+  await ann.locator("#quarryBuzz").click();
+  await expect(ann.locator("#quarryStatus")).toContainText("You are in");
+  await host.locator("#quarryRelease").click();
+  await expect(board.locator("#quarryStatus")).toContainText("Buzzers are open");
+  await expect(host.locator("#quarryStatus")).toContainText("Buzzers are open");
+  await host.locator("#quarryBoard").click();
+  await expect(host.locator("#gem0-0")).toBeEnabled();
+
+  await host.locator("#quarryLast").click();
+  await ann.locator("#quarryStakeSend").click();
+  await expect(ann.locator("#quarryMine")).toContainText("You staked");
+  await expect(host.locator("#quarryAsk")).toBeEnabled();
+  await twice("#quarryAsk");
+  await ann.locator("#quarryAnswer").fill("my draft");
+  await ann.waitForTimeout(500);
+  host.once("dialog", (dialog) => dialog.accept());
+  await host.locator("#quarryClose").click();
+  await expect(host.getByText("Ann: my draft")).toBeVisible();
+});
+
+test("lobby: quitting asks first and keeps the seat of a player with points", async ({ browser }) => {
+  const { host, players } = await openRoom(browser, "wheel", ["Ann", "Bo"]);
+  const [ann] = players;
+  await host.getByRole("button", { name: "Give 100 points to Ann" }).click();
+  ann.once("dialog", (dialog) => dialog.dismiss());
+  await ann.locator("#partyLeave").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await host.locator("#partyStart").click();
+  ann.once("dialog", (dialog) => dialog.accept());
+  await ann.locator("#partyLeave").click();
+  await expect(players[1].locator("#wheelSpin")).toBeVisible();
+  await ann.locator("#partyReturn").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await expect(ann.locator("main li").first()).toContainText("100");
+});
+
+test("wheel: everyone sees the letters that were guessed", async ({ browser }) => {
+  const { host, board } = await openRoom(browser, "wheel", []);
+  await host.locator("#partyStart").click();
+  await expect(async () => {
+    if (!(await host.locator("#letterZ").isVisible())) await host.locator("#wheelSpin").click({ timeout: 500 });
+    await expect(host.locator("#letterZ")).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 40000 });
+  await host.locator("#letterZ").click();
+  await expect(board.locator("#wheelUsed")).toHaveText("Z");
+  await expect(board.locator("#wheelStatus")).toContainText("No Z");
+});
+
+test("board: a game window on another device follows the host's theme", async ({ browser }) => {
+  const { host, board } = await openRoom(browser, "wheel", []);
+  await host.locator("#themeSwitcherInput").selectOption({ index: 1 });
+  const theme = await host.locator("#themeSwitcherInput").inputValue();
+  await expect(board.locator("main")).toHaveClass(new RegExp(theme));
+});
+
+test("lobby: rooms open and close in browsers where scrolling returns a promise", async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ["scrollTo", "scrollBy", "scroll"] as const) {
+      const original = window[name].bind(window) as (...args: unknown[]) => void;
+      Object.assign(window, { [name]: async (...args: unknown[]) => original(...args) });
+    }
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/party");
+  await page.locator("#host-price-magic").click();
+  await expect(page.locator("#partyStart")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#partyStart")).toBeVisible();
+  await page.getByRole("button", { name: "Quit" }).click();
+  await expect(page.locator("#host-wheel")).toBeVisible();
+  expect(errors).toEqual([]);
 });

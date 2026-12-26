@@ -83,7 +83,7 @@ func newWheel(t *testing.T, table *Table) *wheel {
 func TestWheelScoringAndTurns(t *testing.T) {
 	table := seats("a", "b")
 	w := newWheel(t, table)
-	rejects(t, w.Apply(table, player("b"), "spin", nil))
+	rejects(t, w.Apply(table, player("b"), "spin", raw(map[string]int{"power": 50})))
 	rejects(t, w.Apply(table, player("a"), "letter", raw(map[string]string{"letter": "B"})))
 
 	w.spin(table, 0)
@@ -157,7 +157,7 @@ func TestPriceScoring(t *testing.T) {
 	for _, c := range []struct {
 		guess, points int
 		bonus         bool
-	}{{1000, 1500, true}, {1020, 1480, true}, {500, 500, false}, {1500, 500, false}, {5000, 0, false}} {
+	}{{1000, 1500, true}, {1020, 1480, true}, {500, 500, false}, {1500, 667, false}, {2000, 500, false}, {5000, 200, false}} {
 		points, bonus := scoreGuess(c.guess, 1000)
 		if points != c.points || bonus != c.bonus {
 			t.Errorf("guess %d: got %d %v", c.guess, points, bonus)
@@ -172,7 +172,7 @@ func TestPriceRoundHidesGuessesAndPrice(t *testing.T) {
 	rejects(t, p.Apply(table, player("a"), "next", nil))
 	must(t, p.Apply(table, host, "next", nil))
 	must(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 4321})))
-	rejects(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 1})))
+	must(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 4301})))
 	rejects(t, p.Apply(table, player("b"), "guess", raw(map[string]int{"cents": -5})))
 	if v := viewText(p, table, player("b")); strings.Contains(v, "7700") || strings.Contains(v, "4400") {
 		t.Fatal("price or guess leaked: " + v)
@@ -191,6 +191,8 @@ func newQuarry(t *testing.T) *quarry {
 	q := &quarry{}
 	must(t, q.Load([]byte(`{"seams":[{"name":"s","gems":[{"question":"q1","answer":"secret1"},{"question":"q2","answer":"secret2"}]}],
 		"last":{"topic":"t","question":"lastq","answer":"lasta"}}`)))
+	rejects(t, q.Apply(&Table{}, host, "pick", raw(map[string]int{"seam": 0, "gem": 0})))
+	must(t, q.Apply(&Table{}, host, "goto", raw(map[string]int{"round": 0})))
 	q.motherlode = [2]int{0, 1}
 	return q
 }
@@ -205,7 +207,10 @@ func TestQuarryBuzzing(t *testing.T) {
 	rejects(t, q.Apply(table, player("a"), "buzz", nil))
 	must(t, q.Apply(table, host, "open", nil))
 	must(t, q.Apply(table, player("a"), "buzz", nil))
-	rejects(t, q.Apply(table, player("b"), "buzz", nil))
+	must(t, q.Apply(table, player("b"), "buzz", nil))
+	if q.buzzed != "a" {
+		t.Fatal("a late buzz should change nothing")
+	}
 	if strings.Contains(viewText(q, table, player("b")), "secret2") {
 		t.Fatal("answer leaked")
 	}
@@ -364,7 +369,7 @@ func TestWheelHostCanPlayInEmptyRoom(t *testing.T) {
 	}
 	table.Players = seats("a").Players
 	w.PlayerJoined(table, "a")
-	must(t, w.Apply(table, player("a"), "spin", nil))
+	must(t, w.Apply(table, player("a"), "spin", raw(map[string]int{"power": 50})))
 }
 
 func TestPriceCardPacks(t *testing.T) {
@@ -539,5 +544,231 @@ func TestPriceCanBeHiddenFromTheHost(t *testing.T) {
 	must(t, p.Apply(table, host, "reveal", nil))
 	if !strings.Contains(viewText(p, table, host), "7700") {
 		t.Fatal("the reveal should show the price to the host")
+	}
+}
+
+func TestWheelPowerDecidesTheWedge(t *testing.T) {
+	table := seats("a")
+	for power := 1; power <= maxSpinPower; power++ {
+		if step := travel(power) - travel(power-1); step < 0 {
+			t.Fatalf("more power should never turn the wheel less, %d went back by %d", power, step)
+		}
+	}
+	for _, power := range []int{0, 40, 100} {
+		seen := map[int]bool{}
+		for range 200 {
+			w := newWheel(t, table)
+			w.turned = 7
+			must(t, w.Apply(table, player("a"), "spin", raw(map[string]int{"power": power})))
+			if (w.wedge+w.turned)%len(wedges) != 0 || w.power != power || w.turned <= 7 {
+				t.Fatalf("the wedge should match how far the wheel turned: %d after %d", w.wedge, w.turned)
+			}
+			seen[w.turned] = true
+		}
+		if len(seen) != 3 {
+			t.Fatalf("power %d should land on its wedge or a neighbour, got %d results", power, len(seen))
+		}
+	}
+	w := newWheel(t, table)
+	for _, bad := range []json.RawMessage{nil, raw(map[string]int{}), raw(map[string]int{"power": -1}), raw(map[string]int{"power": 101}), []byte(`{"power":"9"}`)} {
+		rejects(t, w.Apply(table, player("a"), "spin", bad))
+	}
+	if w.spins != 0 {
+		t.Fatal("a rejected spin should not turn the wheel")
+	}
+	must(t, w.Apply(table, host, "spin", nil))
+	if w.power != randomPower || (w.wedge+w.turned)%len(wedges) != 0 {
+		t.Fatal("the host's spin should be random")
+	}
+}
+
+func TestPriceNearMissesAndReplays(t *testing.T) {
+	for _, c := range []struct {
+		guess, actual int
+		bonus         bool
+	}{{1800, 1900, true}, {200, 100, false}, {33000, 32500, true}, {1700, 1900, false}} {
+		if _, bonus := scoreGuess(c.guess, c.actual); bonus != c.bonus {
+			t.Errorf("%d for %d: bonus should be %v", c.guess, c.actual, c.bonus)
+		}
+	}
+	table := seats("a", "b", "gone")
+	table.player("gone").Connected = false
+	p := &price{}
+	must(t, p.Load([]byte(`{"products":[{"name":"Lamp","price":20},{"name":"Rug","price":90}]}`)))
+	jump := func(round int) { must(t, p.Apply(table, host, "goto", raw(map[string]int{"round": round}))) }
+	jump(0)
+	must(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 2000})))
+	must(t, p.Apply(table, host, "reveal", nil))
+	if len(p.results) != 2 || !p.results[1].Skipped || p.results[1].ID != "b" {
+		t.Fatalf("a player without a guess should be listed last, got %v", p.results)
+	}
+	jump(1)
+	jump(0)
+	if p.phase != "reveal" || len(p.results) != 2 {
+		t.Fatal("going back should show the result again")
+	}
+	rejects(t, p.Apply(table, player("a"), "guess", raw(map[string]int{"cents": 2000})))
+	rejects(t, p.Apply(table, host, "reveal", nil))
+	if table.player("a").Score != 1500 {
+		t.Fatalf("an item should pay once, got %d", table.player("a").Score)
+	}
+}
+
+func TestQuarryHostCanTakeThingsBack(t *testing.T) {
+	table := seats("a", "b")
+	q := newQuarry(t)
+	pick := raw(map[string]int{"seam": 0, "gem": 0})
+	judge := func(correct bool) { must(t, q.Apply(table, host, "judge", raw(map[string]bool{"correct": correct}))) }
+	board := raw(map[string]int{"round": 0})
+
+	must(t, q.Apply(table, host, "pick", pick))
+	must(t, q.Apply(table, host, "goto", board))
+	must(t, q.Apply(table, host, "pick", pick))
+	rejects(t, q.Apply(table, host, "undo", nil))
+	must(t, q.Apply(table, host, "open", nil))
+	must(t, q.Apply(table, player("a"), "buzz", nil))
+	judge(false)
+	must(t, q.Apply(table, host, "undo", nil))
+	if table.player("a").Score != 0 || q.phase != "answering" || q.buzzed != "a" || q.locked["a"] {
+		t.Fatal("undo should put the wrong answer back to be judged")
+	}
+	judge(true)
+	must(t, q.Apply(table, host, "undo", nil))
+	if table.player("a").Score != 0 || q.picker != "" || q.winner != "" {
+		t.Fatal("undo should take back a right answer")
+	}
+	must(t, q.Apply(table, host, "release", nil))
+	if q.phase != "open" || q.locked["a"] || table.player("a").Score != 0 {
+		t.Fatal("releasing the buzzer should cost nothing")
+	}
+	must(t, q.Apply(table, player("a"), "buzz", nil))
+	judge(false)
+	must(t, q.Apply(table, player("b"), "buzz", nil))
+	rejects(t, q.Apply(table, host, "undo", nil))
+	must(t, q.Apply(table, host, "goto", board))
+	rejects(t, q.Apply(table, host, "pick", pick))
+}
+
+func TestQuarryLastDigKeepsStakesAndDrafts(t *testing.T) {
+	table := seats("a", "b")
+	q := newQuarry(t)
+	dig := raw(map[string]int{"round": 1})
+	must(t, q.Apply(table, host, "goto", dig))
+	for _, id := range []string{"a", "b"} {
+		must(t, q.Apply(table, player(id), "stake", raw(map[string]int{"amount": 200})))
+	}
+	must(t, q.Apply(table, host, "goto", dig))
+	must(t, q.Apply(table, host, "goto", raw(map[string]int{"round": 0})))
+	must(t, q.Apply(table, host, "goto", dig))
+	if q.phase != "stake" || len(q.entries) != 2 {
+		t.Fatal("stakes should survive leaving the last dig")
+	}
+	must(t, q.Apply(table, host, "ask", nil))
+	must(t, q.Apply(table, player("a"), "draft", raw(map[string]string{"text": " lasta "})))
+	must(t, q.Apply(table, host, "close", nil))
+	if !q.entries["a"].Answered || q.entries["a"].Answer != "lasta" || table.player("b").Score != -200 {
+		t.Fatal("a draft should count as the answer when time is up")
+	}
+	if strings.Contains(viewText(q, table, player("b")), `"answer":"lasta"`) {
+		t.Fatal("the answer should stay hidden until everyone is judged")
+	}
+	score := raw(map[string]any{"id": "a", "correct": false})
+	must(t, q.Apply(table, host, "score", score))
+	must(t, q.Apply(table, host, "unscore", raw(map[string]string{"id": "a"})))
+	must(t, q.Apply(table, host, "score", raw(map[string]any{"id": "a", "correct": true})))
+	if table.player("a").Score != 200 || !strings.Contains(viewText(q, table, player("b")), `"answer":"lasta"`) {
+		t.Fatalf("got %d", table.player("a").Score)
+	}
+}
+
+func TestQuarryDrawsTopics(t *testing.T) {
+	pack, err := Pack("quarry")
+	must(t, err)
+	q := &quarry{}
+	must(t, q.Load(pack))
+	if len(q.seams) != 5 {
+		t.Fatalf("expected five topics, got %d", len(q.seams))
+	}
+}
+
+func TestQuittingKeepsASeatWithPoints(t *testing.T) {
+	engine, err := newEngine("price")
+	must(t, err)
+	room := &Room{game: "price", pack: "price", engine: engine, table: *seats("Ann", "Bo")}
+	room.table.player("Ann").Score = 700
+	room.leave("Ann")
+	room.leave("Bo")
+	if len(room.table.Players) != 1 || room.table.Players[0].Connected {
+		t.Fatal("only the player with points should keep a seat")
+	}
+	if name := room.table.uniqueName("ann"); name != "ann 2" {
+		t.Fatalf("got %q", name)
+	}
+	room.table.Players[0].Name = "Maximilianus"
+	if name := room.table.uniqueName("Maximilianus"); name != "Maximilian 2" {
+		t.Fatalf("got %q", name)
+	}
+	rejects(t, room.act(player("Ann"), inbound{Action: "replay"}))
+	must(t, room.act(host, inbound{Action: "replay"}))
+	if room.table.Players[0].Score != 0 {
+		t.Fatal("a new game should start from zero")
+	}
+	must(t, room.act(host, inbound{Action: "load_pack", Payload: []byte(`{"products":[{"name":"Lamp","price":20}]}`)}))
+	must(t, room.act(host, inbound{Action: "replay"}))
+	if engine.(*price).products[0].Name != "Lamp" {
+		t.Fatal("playing again should keep the host's own pack")
+	}
+}
+
+func TestRandomDecksMixPrices(t *testing.T) {
+	cards, order := []cardInfo{}, []int{}
+	for i := range 400 {
+		cents := 300
+		if i%20 == 0 {
+			cents = []int{2000, 9000, 30000}[i/20%3]
+		}
+		cards, order = append(cards, cardInfo{Ref: fmt.Sprint(i), Cents: cents}), append(order, i)
+	}
+	cheap := 0
+	for _, card := range spread(cards, order, 10) {
+		if card.Cents < 1000 {
+			cheap++
+		}
+	}
+	if cheap > 4 {
+		t.Fatalf("a deck of ten should not hold %d cheap cards", cheap)
+	}
+	if got := len(spread(cards[1:3], []int{0, 1}, 10)); got != 2 {
+		t.Fatalf("a short list should be used up, got %d", got)
+	}
+}
+
+func TestWheelSolvedPuzzlesStaySolved(t *testing.T) {
+	table := seats("a", "b")
+	w := newWheel(t, table)
+	must(t, w.Apply(table, player("a"), "solve", raw(map[string]string{"text": "cafe bee"})))
+	must(t, w.Apply(table, host, "next", nil))
+	must(t, w.Apply(table, host, "goto", raw(map[string]int{"round": 0})))
+	if w.phase != "solved" || w.winner != "a" {
+		t.Fatal("going back should show the solved puzzle")
+	}
+	rejects(t, w.Apply(table, player("b"), "solve", raw(map[string]string{"text": "cafe bee"})))
+	must(t, w.Apply(table, host, "next", nil))
+	if w.phase != "spin" || w.turn == "" {
+		t.Fatal("the next puzzle should open as usual")
+	}
+}
+
+func TestWheelIgnoresADoubleTapOnALetter(t *testing.T) {
+	table := seats("a")
+	w := newWheel(t, table)
+	w.spin(table, 0)
+	letter := raw(map[string]string{"letter": "B"})
+	must(t, w.Apply(table, player("a"), "letter", letter))
+	bank := w.bank["a"]
+	must(t, w.Apply(table, player("a"), "letter", letter))
+	rejects(t, w.Apply(table, player("a"), "letter", raw(map[string]string{"letter": "C"})))
+	if w.bank["a"] != bank {
+		t.Fatal("a double tap should pay once")
 	}
 }

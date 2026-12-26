@@ -10,6 +10,7 @@ import (
 	"log"
 	"math/big"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,8 @@ const (
 	pongWait           = 60 * time.Second
 	pingPeriod         = 50 * time.Second
 )
+
+var themeName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,30}$`)
 
 type Config struct {
 	RoomTimeout    time.Duration
@@ -48,7 +51,9 @@ type Room struct {
 	hostToken  string
 	game       string
 	pack       string // built-in pack in play, or "" for an uploaded one
+	upload     []byte // the uploaded pack, kept for playing it again
 	engine     Engine
+	theme      string // chosen by the host for the game window, or "" to leave it alone
 	table      Table
 	conns      map[*conn]Actor
 	lastActive time.Time
@@ -194,7 +199,7 @@ func (r *Room) broadcast() {
 		c.push(map[string]any{
 			"action": "state",
 			"state": map[string]any{
-				"room": r.code, "game": r.game, "pack": r.pack, "role": who.Role, "you": who.ID,
+				"room": r.code, "game": r.game, "pack": r.pack, "role": who.Role, "you": who.ID, "theme": r.theme,
 				"players": r.table.Players, "cue": r.table.Cue, "view": r.engine.View(&r.table, who),
 			},
 		})
@@ -273,6 +278,42 @@ func (r *Room) removePlayer(id string) error {
 	return nil
 }
 
+// leave lets a player quit. Anyone with points keeps their seat, so a stray tap does not cost them the game.
+// It must be called with the room lock held.
+func (r *Room) leave(id string) {
+	p := r.table.player(id)
+	if p == nil {
+		return
+	}
+	if p.Score == 0 {
+		r.removePlayer(id)
+		return
+	}
+	p.Connected = false
+	r.engine.PlayerAway(&r.table, id)
+	for c, who := range r.conns {
+		if who.ID == id {
+			c.push(map[string]any{"action": "quit", "keep": true})
+			delete(r.conns, c)
+		}
+	}
+}
+
+// replay starts the same game over with everyone still seated.
+func (r *Room) replay() error {
+	if r.pack == "" {
+		if err := r.engine.Load(r.upload); err != nil {
+			return err
+		}
+	} else if err := loadBuiltIn(r.engine, r.game, r.pack); err != nil {
+		return err
+	}
+	for _, p := range r.table.Players {
+		p.Score = 0
+	}
+	return nil
+}
+
 func (s *Server) enter(c *conn, in inbound) error {
 	if in.Action == "host_room" {
 		if s.cfg.CreationPaused != nil && s.cfg.CreationPaused() {
@@ -308,7 +349,7 @@ func (s *Server) enter(c *conn, in inbound) error {
 		if len(room.table.Players) >= maxPlayers {
 			return errRoomFull
 		}
-		player := &Player{ID: secret()[:12], Name: name, token: secret()}
+		player := &Player{ID: secret()[:12], Name: room.table.uniqueName(name), token: secret()}
 		room.table.Players = append(room.table.Players, player)
 		room.lastActive = time.Now()
 		room.attach(c, Actor{Role: RolePlayer, ID: player.ID}, player.token)
@@ -343,7 +384,7 @@ func (s *Server) handle(c *conn, in inbound) error {
 		room.mu.Lock()
 		who, ok := room.conns[c]
 		if ok && who.Role == RolePlayer {
-			room.removePlayer(who.ID)
+			room.leave(who.ID)
 			room.broadcast()
 		}
 		room.mu.Unlock()
@@ -384,17 +425,24 @@ func (r *Room) act(who Actor, in inbound) error {
 		if err != nil {
 			return err
 		}
-		r.game, r.pack, r.engine = in.Game, in.Game, engine
+		r.game, r.pack, r.engine, r.upload = in.Game, in.Game, engine, nil
 	case "pick_pack":
 		if err := loadBuiltIn(r.engine, r.game, in.Pack); err != nil {
 			return err
 		}
-		r.pack = in.Pack
+		r.pack, r.upload = in.Pack, nil
 	case "load_pack":
 		if err := r.engine.Load(in.Payload); err != nil {
 			return err
 		}
-		r.pack = ""
+		r.pack, r.upload = "", in.Payload
+	case "set_theme":
+		if !themeName.MatchString(in.Name) {
+			return errBadInput
+		}
+		r.theme = in.Name
+	case "replay":
+		return r.replay()
 	case "adjust_score":
 		if in.Points < -10000 || in.Points > 10000 {
 			return errBadInput

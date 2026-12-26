@@ -85,6 +85,7 @@ test("creator: a quarry game can be built, saved and played", async ({ page }) =
   const { path, pack } = await save(page);
   expect(pack.seams[0].gems).toHaveLength(2);
   const board = await play(page, "quarry", path);
+  await page.locator("#quarryBoard").click();
   await expect(page.locator("#gem0-0")).toBeVisible();
   await expect(page.getByText("Test topic")).toBeVisible();
   await page.locator("#gem0-0").click();

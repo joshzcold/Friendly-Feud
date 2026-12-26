@@ -12,8 +12,13 @@ const LAST_DIG_PHASES = ["stake", "dig", "judge", "done"];
 /** The host's round bar, matching the one on the Friendly Feud admin page. */
 export default function RoundNav({ state, move }: { state: PartyState; move: SendMove }) {
   const { t } = useTranslation();
-  const goTo = (round: number) => move("goto", { round });
+  const goTo = (round: number) => {
+    const guesses = state.game === "price" && state.view.phase === "guess" ? state.view.locked.length : 0;
+    if (guesses && !window.confirm(t("Leave this item without revealing it? The guesses will be lost."))) return;
+    move("goto", { round });
+  };
   const onTitle = state.view.phase === "ready";
+  const price = state.game === "price";
 
   const quarry = state.game === "quarry";
   const onLastDig = quarry && LAST_DIG_PHASES.includes(state.view.phase);
@@ -23,6 +28,8 @@ export default function RoundNav({ state, move }: { state: PartyState; move: Sen
 
   let screen: string;
   if (onTitle) screen = t("Title Screen");
+  else if (state.view.phase === "done") screen = t("Final scores");
+  else if (price) screen = t("Item {{number}} of {{total}}", { number: round + 1, total });
   else if (quarry) {
     screen = onLastDig ? t("The Last Dig") : t(partyGames.find((game) => game.id === state.game)?.title ?? "");
   } else {
@@ -57,7 +64,7 @@ export default function RoundNav({ state, move }: { state: PartyState; move: Sen
               icon={<Play size={18} />}
               onClick={() => goTo(QUARRY_BOARD)}
             >
-              {t("Back to the quarry")}
+              {onTitle ? t("Go to the quarry") : t("Back to the quarry")}
             </ControlButton>
             <ControlButton
               id="quarryLast"
@@ -69,42 +76,52 @@ export default function RoundNav({ state, move }: { state: PartyState; move: Sen
               {t("The Last Dig")}
             </ControlButton>
           </>
-        ) : onTitle ? (
-          <ControlButton id="partyStart" variant="success" icon={<Play size={18} />} onClick={() => goTo(0)}>
-            {t("Start Round 1")}
-          </ControlButton>
         ) : (
           <>
+            {onTitle && (
+              <ControlButton id="partyStart" variant="success" icon={<Play size={18} />} onClick={() => goTo(0)}>
+                {price ? t("Start the game") : t("Start Round 1")}
+              </ControlButton>
+            )}
             <div className="flex flex-row items-center gap-1 rounded-xl border-2 border-secondary-700 bg-secondary-300 px-1 py-0.5">
-              <button
-                id="partyPrevious"
-                type="button"
-                title={t("Previous Round")}
-                aria-label={t("Previous Round")}
-                disabled={round <= 0}
-                className="rounded-lg p-1.5 text-foreground hover:bg-secondary-500 disabled:opacity-30"
-                onClick={() => goTo(round - 1)}
-              >
-                <ChevronLeft size={20} />
-              </button>
+              {!onTitle && (
+                <button
+                  id="partyPrevious"
+                  type="button"
+                  title={price ? t("Previous item") : t("Previous Round")}
+                  aria-label={price ? t("Previous item") : t("Previous Round")}
+                  disabled={round <= 0}
+                  className="rounded-lg p-1.5 text-foreground hover:bg-secondary-500 disabled:opacity-30"
+                  onClick={() => goTo(round - 1)}
+                >
+                  <ChevronLeft size={20} />
+                </button>
+              )}
               <select
                 id="partyRound"
-                aria-label={t("Jump to round")}
+                aria-label={price ? t("Jump to item") : t("Jump to round")}
                 className="rounded-lg bg-secondary-300 px-2 py-1.5 font-semibold text-foreground"
                 value={round}
                 onChange={(e) => goTo(Number(e.target.value))}
               >
+                {onTitle && (
+                  <option value={TITLE} disabled>
+                    {price ? t("Jump to item") : t("Jump to round")}
+                  </option>
+                )}
                 {Array.from({ length: total }, (_, i) => (
                   <option key={i} value={i}>
-                    {t("round")} {t("number", { count: i + 1 })}
+                    {price ? t("item") : t("round")} {t("number", { count: i + 1 })}
                   </option>
                 ))}
               </select>
             </div>
-            <ControlButton id="partyNext" variant="primary" disabled={isLast} onClick={() => goTo(round + 1)}>
-              {t("Next Round")}
-              <ChevronRight size={20} />
-            </ControlButton>
+            {!onTitle && (
+              <ControlButton id="partyNext" disabled={isLast} onClick={() => goTo(round + 1)}>
+                {price ? t("Skip to the next item") : t("Next Round")}
+                <ChevronRight size={20} />
+              </ControlButton>
+            )}
           </>
         )}
       </div>

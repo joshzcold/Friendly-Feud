@@ -26,6 +26,9 @@ interface CardSearchProps {
   onAdd: (cards: CardPack) => void;
 }
 
+/** Pokémon sets often hold several cards with the same name, which only their numbers tell apart. */
+const cardNumber = (ref: string) => (ref.startsWith("pokemon:") ? `#${ref.slice(ref.lastIndexOf("-") + 1)}` : "");
+
 export default function CardSearch({ initialKind = "magic", onAdd }: CardSearchProps) {
   const { t, i18n } = useTranslation();
   const [kind, setKind] = useState(initialKind);
@@ -157,7 +160,7 @@ export default function CardSearch({ initialKind = "magic", onAdd }: CardSearchP
                 <span className="min-w-0 grow">
                   <b className="block truncate">{card.name}</b>
                   <span className="block truncate text-sm opacity-80">
-                    {[card.set, card.year, card.rarity].filter(Boolean).join(" · ")}
+                    {[card.set, cardNumber(card.card), card.year, card.rarity].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 {Boolean(card.cents) && <b>{money(card.cents ?? 0)}</b>}

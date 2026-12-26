@@ -4,6 +4,8 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -39,6 +41,8 @@ type Engine interface {
 	View(t *Table, who Actor) any
 	PlayerJoined(t *Table, id string)
 	PlayerLeft(t *Table, id string)
+	// PlayerAway is called when a player quits but keeps their seat and score.
+	PlayerAway(t *Table, id string)
 }
 
 var engines = map[string]func() Engine{
@@ -120,6 +124,20 @@ func (t *Table) addScore(id string, points int) {
 
 func (t *Table) cue(name string) {
 	t.Cue = Cue{Seq: t.Cue.Seq + 1, Name: name}
+}
+
+// uniqueName adds a number when somebody already uses the name, shortening it to stay within the limit.
+func (t *Table) uniqueName(name string) string {
+	taken := func(candidate string) bool {
+		return slices.ContainsFunc(t.Players, func(p *Player) bool { return strings.EqualFold(p.Name, candidate) })
+	}
+	candidate := name
+	for n := 2; taken(candidate); n++ {
+		suffix := " " + strconv.Itoa(n)
+		base := []rune(name)
+		candidate = strings.TrimSpace(string(base[:min(len(base), maxNameLength-len(suffix))])) + suffix
+	}
+	return candidate
 }
 
 // nextPlayer returns the connected player seated after id, or "" if nobody is connected.

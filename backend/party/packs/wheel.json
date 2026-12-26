@@ -1,10 +1,35 @@
 {
+  "rounds": 6,
   "puzzles": [
     { "hint": "Around the house", "phrase": "The sock drawer is missing one again" },
     { "hint": "Kitchen trouble", "phrase": "Who put the empty milk back" },
     { "hint": "Outdoors", "phrase": "A tent that will not fold" },
     { "hint": "At the office", "phrase": "You are still on mute" },
     { "hint": "Road trip", "phrase": "Five more minutes until the next snack stop" },
-    { "hint": "Odd jobs", "phrase": "Professional pancake flipper" }
+    { "hint": "Odd jobs", "phrase": "Professional pancake flipper" },
+    { "hint": "Kitchen trouble", "phrase": "The good scissors are never in the drawer" },
+    { "hint": "Around the house", "phrase": "The remote is under the other cushion" },
+    { "hint": "At the office", "phrase": "This meeting could have been an email" },
+    { "hint": "Family dinner", "phrase": "Save some room for dessert" },
+    { "hint": "Pets", "phrase": "The cat has chosen your keyboard" },
+    { "hint": "Pets", "phrase": "A very good dog with muddy paws" },
+    { "hint": "At the beach", "phrase": "Sand in every single sandwich" },
+    { "hint": "Odd jobs", "phrase": "Freelance cloud photographer" },
+    { "hint": "Bedtime", "phrase": "One more chapter and then lights out" },
+    { "hint": "Shopping", "phrase": "I only came in for bread" },
+    { "hint": "Garden", "phrase": "Tomatoes for the whole street" },
+    { "hint": "Weather", "phrase": "Sunny until you leave the house" },
+    { "hint": "Party time", "phrase": "Somebody hide the birthday cake" },
+    { "hint": "Party time", "phrase": "Dancing like nobody is filming" },
+    { "hint": "Morning", "phrase": "Coffee first and questions later" },
+    { "hint": "Travel", "phrase": "Window seat with a view of the wing" },
+    { "hint": "Travel", "phrase": "My suitcase went to another country" },
+    { "hint": "School days", "phrase": "The dog really did eat my homework" },
+    { "hint": "Winter", "phrase": "Hot chocolate with extra marshmallows" },
+    { "hint": "Fix it yourself", "phrase": "Three screws left over" },
+    { "hint": "Phones", "phrase": "Two percent battery and no charger" },
+    { "hint": "Sports day", "phrase": "Last place with a big smile" },
+    { "hint": "Movie night", "phrase": "Who finished all the popcorn" },
+    { "hint": "Kitchen trouble", "phrase": "It was supposed to be a cake" }
   ]
 }

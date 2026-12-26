@@ -1,6 +1,7 @@
 import { PartyState, SendMove } from "@/types/party";
 import { PriceBoard, PriceControls } from "./PriceGame";
 import { QuarryBoard, QuarryControls } from "./QuarryGame";
+import Rules from "./Rules";
 import { WheelBoard, WheelControls } from "./WheelGame";
 
 interface GameProps {
@@ -27,6 +28,7 @@ export function GameBoard(props: GameProps) {
 export function GameControls(props: GameProps) {
   const { state } = props;
   const shared = sharedProps(props);
+  if (state.role === "player" && state.view.phase === "ready") return <Rules game={state.game} />;
   if (state.game === "wheel") return <WheelControls view={state.view} {...shared} />;
   if (state.game === "price") return <PriceControls view={state.view} {...shared} />;
   return <QuarryControls view={state.view} {...shared} />;

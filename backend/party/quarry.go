@@ -3,12 +3,14 @@ package party
 import (
 	"encoding/json"
 	"math/rand"
+	"slices"
 	"strings"
 )
 
 const (
 	quarryRounds   = 2 // the board and the last dig
 	quarryGemValue = 100
+	maxSeams       = 8
 	// Players with a low score can still stake this much in the Last Dig.
 	quarryMinStake = 300
 )
@@ -34,6 +36,7 @@ type digEntry struct {
 	Answer   string
 	Answered bool
 	Judged   bool
+	Draft    string // typed but not sent yet, which counts when the host closes the answers
 	Correct  bool
 }
 
@@ -49,14 +52,25 @@ type quarry struct {
 	locked     map[string]bool
 	winner     string
 	entries    map[string]*digEntry
+	digPhase   string // where the last dig was left, so going there again picks it up
+	verdict    *verdict
+}
+
+// verdict is the last judgement on a gem, kept so the host can take it back.
+type verdict struct {
+	id, picker string
+	points     int
 }
 
 func (q *quarry) Load(pack []byte) error {
 	var data struct {
-		Seams []seam  `json:"seams"`
-		Last  lastDig `json:"last"`
+		Seams  []seam    `json:"seams"`
+		Last   lastDig   `json:"last"`
+		Lasts  []lastDig `json:"lasts"`  // more endings, one of which is drawn at random together with last
+		Topics int       `json:"topics"` // how many random topics to play, or 0 for all of them in order
 	}
-	if json.Unmarshal(pack, &data) != nil || len(data.Seams) == 0 || len(data.Seams) > 8 {
+	if json.Unmarshal(pack, &data) != nil || len(data.Seams) == 0 ||
+		data.Topics < 0 || (data.Topics == 0 && len(data.Seams) > maxSeams) || data.Topics > maxSeams {
 		return errBadPack
 	}
 	blank := func(c clue) bool { return strings.TrimSpace(c.Question) == "" || strings.TrimSpace(c.Answer) == "" }
@@ -70,12 +84,18 @@ func (q *quarry) Load(pack []byte) error {
 			}
 		}
 	}
-	if blank(data.Last.clue) {
+	lasts := append([]lastDig{data.Last}, data.Lasts...)
+	if slices.ContainsFunc(lasts, func(l lastDig) bool { return blank(l.clue) }) {
 		return errBadPack
+	}
+	if data.Topics > 0 {
+		data.Topics = min(data.Topics, len(data.Seams))
+		rand.Shuffle(len(data.Seams), func(i, j int) { data.Seams[i], data.Seams[j] = data.Seams[j], data.Seams[i] })
+		data.Seams = data.Seams[:data.Topics]
 	}
 	s := rand.Intn(len(data.Seams))
 	*q = quarry{
-		seams: data.Seams, last: data.Last, phase: "board",
+		seams: data.Seams, last: lasts[rand.Intn(len(lasts))], phase: "ready", digPhase: "stake",
 		mined: map[[2]int]bool{}, locked: map[string]bool{}, entries: map[string]*digEntry{},
 		motherlode: [2]int{s, rand.Intn(len(data.Seams[s].Gems))},
 	}
@@ -109,16 +129,26 @@ func (q *quarry) reopen(t *Table) {
 	q.phase = "reveal"
 }
 
-// goTo switches between the title, the board and the last dig. Mined gems stay mined.
+func (q *quarry) inLastDig() bool {
+	return slices.Contains([]string{"stake", "dig", "judge", "done"}, q.phase)
+}
+
+// goTo switches between the title, the board and the last dig. Mined gems stay mined, but one nobody has answered goes back.
 func (q *quarry) goTo(round int) {
-	q.buzzed, q.entries = "", map[string]*digEntry{}
+	if q.inLastDig() {
+		q.digPhase = q.phase
+	}
+	if slices.Contains([]string{"reading", "open", "answering"}, q.phase) && len(q.locked) == 0 {
+		delete(q.mined, q.pick)
+	}
+	q.buzzed, q.verdict = "", nil
 	switch round {
 	case titleRound:
 		q.phase = "ready"
 	case 0:
 		q.phase = "board"
 	default:
-		q.phase = "stake"
+		q.phase = q.digPhase
 	}
 }
 
@@ -149,22 +179,33 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 		if err := decode(payload, &in); err != nil {
 			return err
 		}
+		q.verdict = &verdict{q.buzzed, q.picker, q.value()}
 		if in.Correct {
 			t.addScore(q.buzzed, q.value())
 			q.winner, q.picker, q.phase = q.buzzed, q.buzzed, "reveal"
 			t.cue("right")
 			return nil
 		}
-		t.addScore(q.buzzed, -q.value()/2)
+		q.verdict.points = -q.value() / 2
+		t.addScore(q.buzzed, q.verdict.points)
 		q.locked[q.buzzed] = true
 		t.cue("wrong")
+		q.reopen(t)
+		return nil
+	case move == "undo" && q.canUndo(t):
+		last := q.verdict
+		t.addScore(last.id, -last.points)
+		delete(q.locked, last.id)
+		q.phase, q.buzzed, q.winner, q.picker, q.verdict = "answering", last.id, "", last.picker, nil
+		return nil
+	case move == "release" && q.phase == "answering":
 		q.reopen(t)
 		return nil
 	case move == "reveal" && (q.phase == "reading" || q.phase == "open"):
 		q.phase = "reveal"
 		return nil
 	case move == "back" && q.phase == "reveal":
-		q.phase, q.buzzed = "board", ""
+		q.phase, q.buzzed, q.verdict = "board", "", nil
 		return nil
 	case move == "ask" && q.phase == "stake":
 		q.phase = "dig"
@@ -172,6 +213,9 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 	case move == "close" && q.phase == "dig":
 		q.phase = "judge"
 		for id, entry := range q.entries {
+			if entry.Draft != "" && !entry.Answered {
+				entry.Answer, entry.Answered = entry.Draft, true
+			}
 			if entry.Staked && !entry.Answered {
 				entry.Judged = true
 				t.addScore(id, -entry.Stake)
@@ -199,17 +243,47 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 			t.cue("wrong")
 		}
 		return nil
+	case move == "unscore" && q.phase == "judge":
+		var in struct {
+			ID string `json:"id"`
+		}
+		if err := decode(payload, &in); err != nil {
+			return err
+		}
+		entry := q.entries[in.ID]
+		if entry == nil || !entry.Answered || !entry.Judged {
+			return errNotAllowed
+		}
+		stake := entry.Stake
+		if entry.Correct {
+			stake = -stake
+		}
+		t.addScore(in.ID, stake)
+		entry.Judged, entry.Correct = false, false
+		return nil
 	case move == "finish" && q.phase == "judge":
-		for _, entry := range q.entries {
-			if entry.Answered && !entry.Judged {
-				return errNotAllowed
-			}
+		if !q.allJudged() {
+			return errNotAllowed
 		}
 		q.phase = "done"
 		t.cue("win")
 		return nil
 	}
 	return errNotAllowed
+}
+
+func (q *quarry) allJudged() bool {
+	for _, entry := range q.entries {
+		if !entry.Judged {
+			return false
+		}
+	}
+	return true
+}
+
+// canUndo is false once somebody else has buzzed in, since their answer would be lost.
+func (q *quarry) canUndo(t *Table) bool {
+	return q.verdict != nil && t.player(q.verdict.id) != nil && (q.phase == "open" || q.phase == "reveal")
 }
 
 func (q *quarry) applyPick(t *Table, payload json.RawMessage) error {
@@ -224,7 +298,7 @@ func (q *quarry) applyPick(t *Table, payload json.RawMessage) error {
 	if in.Seam < 0 || in.Seam >= len(q.seams) || in.Gem < 0 || in.Gem >= len(q.seams[in.Seam].Gems) || q.mined[pick] {
 		return errBadInput
 	}
-	q.pick, q.phase, q.winner, q.buzzed = pick, "reading", "", ""
+	q.pick, q.phase, q.winner, q.buzzed, q.verdict = pick, "reading", "", "", nil
 	q.mined[pick] = true
 	q.locked = map[string]bool{}
 	if pick == q.motherlode {
@@ -241,6 +315,9 @@ func (q *quarry) applyPlayer(t *Table, id, move string, payload json.RawMessage)
 		q.phase, q.buzzed = "answering", id
 		t.cue("buzz")
 		return nil
+	case move == "buzz" && q.phase == "answering":
+		// Somebody was faster, which is no mistake worth an error message.
+		return nil
 	case move == "stake" && q.phase == "stake" && q.entries[id] == nil:
 		var in struct {
 			Amount int `json:"amount"`
@@ -253,6 +330,18 @@ func (q *quarry) applyPlayer(t *Table, id, move string, payload json.RawMessage)
 		}
 		q.entries[id] = &digEntry{Stake: in.Amount, Staked: true}
 		t.cue("lock")
+		return nil
+	case move == "draft" && (q.phase == "dig" || q.phase == "judge"):
+		var in struct {
+			Text string `json:"text"`
+		}
+		if err := decode(payload, &in); err != nil {
+			return err
+		}
+		text := strings.TrimSpace(in.Text)
+		if entry := q.entries[id]; entry != nil && !entry.Answered && q.phase == "dig" && len([]rune(text)) <= 100 {
+			entry.Draft = text
+		}
 		return nil
 	case move == "answer" && q.phase == "dig":
 		var in struct {
@@ -283,6 +372,10 @@ func (q *quarry) PlayerLeft(t *Table, id string) {
 	if q.picker == id {
 		q.picker = ""
 	}
+	q.PlayerAway(t, id)
+}
+
+func (q *quarry) PlayerAway(t *Table, id string) {
 	if q.phase == "answering" && q.buzzed == id {
 		q.reopen(t)
 	}
@@ -322,6 +415,9 @@ func (q *quarry) View(t *Table, who Actor) any {
 		locked = append(locked, id)
 	}
 	view["locked"] = locked
+	if host {
+		view["canUndo"] = q.canUndo(t)
+	}
 
 	switch q.phase {
 	case "reading", "open", "answering", "reveal":
@@ -338,7 +434,7 @@ func (q *quarry) View(t *Table, who Actor) any {
 		if host || q.phase != "stake" {
 			view["question"] = q.last.Question
 		}
-		if host || q.phase == "done" {
+		if host || q.phase == "done" || (q.phase == "judge" && q.allJudged()) {
 			view["answer"] = q.last.Answer
 		}
 		entries := []digView{}

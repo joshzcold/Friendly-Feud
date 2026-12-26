@@ -1,12 +1,13 @@
 {
+  "topics": 5,
   "seams": [
     {
       "name": "Small Creatures",
       "gems": [
-        { "question": "How many legs does a spider have?", "answer": "Eight" },
         { "question": "Which insect makes honey?", "answer": "The honey bee" },
         { "question": "What does a caterpillar turn into before it becomes a butterfly?", "answer": "A chrysalis (pupa)" },
-        { "question": "Fireflies are not flies. Which group of insects do they belong to?", "answer": "Beetles" }
+        { "question": "Fireflies are not flies. Which group of insects do they belong to?", "answer": "Beetles" },
+        { "question": "Which tiny animal, nicknamed the water bear, can survive in the vacuum of space?", "answer": "The tardigrade" }
       ]
     },
     {
@@ -15,7 +16,7 @@
         { "question": "Which is the largest ocean on Earth?", "answer": "The Pacific Ocean" },
         { "question": "What is the capital of Canada?", "answer": "Ottawa" },
         { "question": "Which river flows through Budapest?", "answer": "The Danube" },
-        { "question": "Which country has the longest coastline?", "answer": "Canada" }
+        { "question": "Counting its overseas territories, which country has the most time zones?", "answer": "France" }
       ]
     },
     {
@@ -23,17 +24,17 @@
       "gems": [
         { "question": "Which fruit is dried to make raisins?", "answer": "Grapes" },
         { "question": "What is the main ingredient of hummus?", "answer": "Chickpeas" },
-        { "question": "Which spice comes from the stigmas of a crocus flower?", "answer": "Saffron" },
-        { "question": "What gas makes bread dough rise?", "answer": "Carbon dioxide" }
+        { "question": "Which nut is ground up to make marzipan?", "answer": "Almonds" },
+        { "question": "Which spice comes from the stigmas of a crocus flower?", "answer": "Saffron" }
       ]
     },
     {
-      "name": "Bits and Bytes",
+      "name": "Screens and Gadgets",
       "gems": [
+        { "question": "What does WWW stand for at the start of a web address?", "answer": "World Wide Web" },
         { "question": "How many bits are in a byte?", "answer": "Eight" },
-        { "question": "What does the S in HTTPS stand for?", "answer": "Secure" },
-        { "question": "What decimal number is binary 1010?", "answer": "Ten" },
-        { "question": "Which port does HTTPS use by default?", "answer": "443" }
+        { "question": "What does PDF stand for?", "answer": "Portable Document Format" },
+        { "question": "Who is often called the first computer programmer, for notes published in 1843?", "answer": "Ada Lovelace" }
       ]
     },
     {
@@ -41,14 +42,71 @@
       "gems": [
         { "question": "Which planet is closest to the Sun?", "answer": "Mercury" },
         { "question": "Which planet is known for its bright, wide rings?", "answer": "Saturn" },
-        { "question": "What is the name of the galaxy we live in?", "answer": "The Milky Way" },
-        { "question": "Which planet spins on its side, tilted by about 98 degrees?", "answer": "Uranus" }
+        { "question": "Which planet spins on its side, tilted by about 98 degrees?", "answer": "Uranus" },
+        { "question": "On which planet does a day last longer than a year?", "answer": "Venus" }
+      ]
+    },
+    {
+      "name": "Music Room",
+      "gems": [
+        { "question": "Which instrument usually has 88 keys?", "answer": "The piano" },
+        { "question": "How many strings does a violin have?", "answer": "Four" },
+        { "question": "Which composer had lost his hearing by the time of his Ninth Symphony?", "answer": "Ludwig van Beethoven" },
+        { "question": "Which is the lowest-pitched string instrument in a standard orchestra?", "answer": "The double bass" }
+      ]
+    },
+    {
+      "name": "Big Animals",
+      "gems": [
+        { "question": "Which is the tallest animal on land?", "answer": "The giraffe" },
+        { "question": "What is a group of lions called?", "answer": "A pride" },
+        { "question": "Which living bird lays the largest egg?", "answer": "The ostrich" },
+        { "question": "Which large flightless bird lives wild in Australia and appears on its coat of arms?", "answer": "The emu" }
+      ]
+    },
+    {
+      "name": "The Human Body",
+      "gems": [
+        { "question": "Which organ pumps blood around the body?", "answer": "The heart" },
+        { "question": "What is the largest organ of the body?", "answer": "The skin" },
+        { "question": "How many bones does a typical adult have?", "answer": "206" },
+        { "question": "In which part of the body is the smallest bone?", "answer": "The ear" }
+      ]
+    },
+    {
+      "name": "On the Bookshelf",
+      "gems": [
+        { "question": "Which wooden puppet has a nose that grows when he lies?", "answer": "Pinocchio" },
+        { "question": "Which detective lives at 221B Baker Street?", "answer": "Sherlock Holmes" },
+        { "question": "Who wrote Frankenstein?", "answer": "Mary Shelley" },
+        { "question": "Which novel begins with the words \"Call me Ishmael\"?", "answer": "Moby-Dick" }
+      ]
+    },
+    {
+      "name": "Sports and Games",
+      "gems": [
+        { "question": "How many players from one soccer team are on the field at kickoff?", "answer": "Eleven" },
+        { "question": "In which sport can you score a birdie?", "answer": "Golf" },
+        { "question": "How many squares are on a chessboard?", "answer": "64" },
+        { "question": "How long is a marathon, to the nearest kilometer or mile?", "answer": "42 kilometers (26 miles)" }
+      ]
+    },
+    {
+      "name": "Wind and Weather",
+      "gems": [
+        { "question": "What do we call balls of ice that fall from a storm?", "answer": "Hail" },
+        { "question": "What do you call a scientist who forecasts the weather?", "answer": "A meteorologist" },
+        { "question": "Which instrument measures air pressure?", "answer": "A barometer" },
+        { "question": "In which layer of the atmosphere does most weather happen?", "answer": "The troposphere" }
       ]
     }
   ],
-  "last": {
-    "topic": "Elements",
-    "question": "Which metal is liquid at room temperature and was once common in thermometers?",
-    "answer": "Mercury"
-  }
+  "last": { "topic": "Elements", "question": "Which metal has the chemical symbol W?", "answer": "Tungsten" },
+  "lasts": [
+    { "topic": "Seas", "question": "Which sea has no coastline at all?", "answer": "The Sargasso Sea" },
+    { "topic": "The Alphabet", "question": "Which is the only letter that appears in no US state name?", "answer": "Q" },
+    { "topic": "Recent History", "question": "In which year did the Berlin Wall fall?", "answer": "1989" },
+    { "topic": "Famous Paintings", "question": "Who painted Girl with a Pearl Earring?", "answer": "Johannes Vermeer" },
+    { "topic": "Numbers", "question": "How many zeros are there in a billion, written out in English?", "answer": "Nine" }
+  ]
 }

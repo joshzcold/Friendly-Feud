@@ -6,6 +6,7 @@ import { CardKind, cardKinds, RANDOM_CARDS, randomCards } from "@/lib/party/card
 import { pricePacks } from "@/lib/party/games";
 import { MAX_PACK_BYTES } from "@/lib/party/packs";
 import { neutralButtonClass, panelButtonClass } from "@/lib/party/styles";
+import { useSettling } from "@/lib/party/useMoment";
 import { GameTheme } from "@/types/game";
 import { PartyState, SendMove } from "@/types/party";
 import {
@@ -23,7 +24,7 @@ import {
   UserX,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { ChangeEvent, useState } from "react";
+import { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { GameBoard, GameControls } from "./GameStage";
@@ -44,8 +45,19 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
   const [themeState, setThemeState] = useState<GameTheme>({ settings: { theme: theme || "default" } });
   const [dealing, setDealing] = useState(false);
   const players = state.players ?? [];
+  const outdatedTheme = Boolean(theme) && theme !== state.theme;
+  useEffect(() => {
+    if (outdatedTheme) send({ action: "set_theme", name: theme });
+  }, [outdatedTheme, theme, send]);
+  const { view } = state;
+  const settling = useSettling(
+    [view.phase, "number" in view ? view.number : "", "buzzed" in view ? view.buzzed : ""].join()
+  );
+  const running = view.phase !== "ready" && view.phase !== "done";
+  const mayReplace = () => !running || window.confirm(t("Stop this game and load something else?"));
 
   const dealRandom = async (kind: CardKind) => {
+    if (!mayReplace()) return;
     setDealing(true);
     try {
       send({ action: "load_pack", payload: await randomCards(kind, RANDOM_CARDS) });
@@ -59,6 +71,10 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
+    if (!mayReplace()) {
+      input.value = "";
+      return;
+    }
     try {
       if (file.size > MAX_PACK_BYTES) throw new Error("pack too large");
       send({ action: "load_pack", payload: JSON.parse(await file.text()) });
@@ -98,14 +114,30 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
           </button>
         </nav>
       </header>
-      <RoundNav state={state} move={move} />
+      <fieldset disabled={settling} className="contents">
+        <RoundNav state={state} move={move} />
+      </fieldset>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <Panel className={css.host}>
           <GameBoard key={state.game} state={state} move={move} />
         </Panel>
         <aside className="flex flex-col gap-3">
           <Panel id="partyControls" className="empty:hidden">
-            <GameControls key={state.game} state={state} move={move} />
+            <fieldset disabled={settling} className="contents">
+              <GameControls key={state.game} state={state} move={move} />
+              {view.phase === "done" && (
+                <ControlButton
+                  id="partyReplay"
+                  variant="success"
+                  size="lg"
+                  className="w-full"
+                  icon={<RotateCcw size={20} />}
+                  onClick={() => send({ action: "replay" })}
+                >
+                  {t("Play again")}
+                </ControlButton>
+              )}
+            </fieldset>
           </Panel>
           {state.game === "price" && (
             <Panel icon={<Tag size={20} />} title={t("What to price")}>
@@ -117,7 +149,11 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
                     size="sm"
                     active={state.pack === pack.id}
                     aria-pressed={state.pack === pack.id}
-                    onClick={() => send({ action: "pick_pack", pack: pack.id })}
+                    onClick={() =>
+                      (state.pack !== pack.id || !running) &&
+                      mayReplace() &&
+                      send({ action: "pick_pack", pack: pack.id })
+                    }
                   >
                     {t(pack.title)}
                   </ControlButton>

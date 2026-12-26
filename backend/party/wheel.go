@@ -9,7 +9,11 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const wheelSolveBonus = 500
+const (
+	wheelSolveBonus = 500
+	maxSpinPower    = 100
+	randomPower     = -1
+)
 
 type wedge struct {
 	Kind  string `json:"kind"`
@@ -36,10 +40,14 @@ type wheel struct {
 	bank    map[string]int
 	used    map[rune]bool
 	wedge   int
+	turned  int // wedges travelled since the pack was loaded, which decides the wedge under the pointer
+	power   int // of the last spin, or randomPower
 	spins   int
 	double  bool
 	winner  string
 	event   string
+	letter  string         // the last one guessed
+	solved  map[int]string // winners of finished puzzles, so going back shows them instead of paying out twice
 }
 
 // foldLetter maps a letter to its unaccented capital, or returns 0 for anything that is not A to Z.
@@ -71,8 +79,9 @@ func isVowel(r rune) bool { return strings.ContainsRune("AEIOU", r) }
 func (w *wheel) Load(pack []byte) error {
 	var data struct {
 		Puzzles []puzzle `json:"puzzles"`
+		Rounds  int      `json:"rounds"` // how many random puzzles to play, or 0 for all of them in order
 	}
-	if json.Unmarshal(pack, &data) != nil || len(data.Puzzles) == 0 {
+	if json.Unmarshal(pack, &data) != nil || len(data.Puzzles) == 0 || data.Rounds < 0 {
 		return errBadPack
 	}
 	for i := range data.Puzzles {
@@ -82,7 +91,13 @@ func (w *wheel) Load(pack []byte) error {
 			return errBadPack
 		}
 	}
-	*w = wheel{puzzles: data.Puzzles, index: -1, phase: "ready", bank: map[string]int{}, used: map[rune]bool{}}
+	if data.Rounds > 0 {
+		rand.Shuffle(len(data.Puzzles), func(i, j int) {
+			data.Puzzles[i], data.Puzzles[j] = data.Puzzles[j], data.Puzzles[i]
+		})
+		data.Puzzles = data.Puzzles[:min(data.Rounds, len(data.Puzzles))]
+	}
+	*w = wheel{puzzles: data.Puzzles, index: -1, phase: "ready", power: randomPower, bank: map[string]int{}, used: map[rune]bool{}, solved: map[int]string{}}
 	return nil
 }
 
@@ -98,9 +113,11 @@ func (w *wheel) next(t *Table) error {
 
 func (w *wheel) goTo(t *Table, round int) {
 	w.index, w.phase, w.turn = round, "ready", ""
-	w.winner, w.event, w.double = "", "", false
+	w.winner, w.event, w.double, w.letter = "", "", false, ""
 	w.bank, w.used = map[string]int{}, map[rune]bool{}
-	if round != titleRound {
+	if winner, ok := w.solved[round]; ok {
+		w.phase, w.winner, w.event = "solved", winner, "solved"
+	} else if round != titleRound {
 		w.turn = t.nextPlayer(w.opener)
 		w.opener, w.phase = w.turn, "spin"
 	}
@@ -114,7 +131,21 @@ func (w *wheel) pass(t *Table) {
 func (w *wheel) solve(t *Table) {
 	t.addScore(w.turn, w.bank[w.turn]+wheelSolveBonus)
 	w.winner, w.phase, w.event = w.turn, "solved", "solved"
+	w.solved[w.index] = w.turn
 	t.cue("win")
+}
+
+// travel turns power into a distance in wedges: the full range covers the wheel once, plus one to three whole turns.
+func travel(power int) int {
+	return len(wedges)*(1+power*3/(maxSpinPower+1)) + power*len(wedges)/(maxSpinPower+1)
+}
+
+// slippage is off by one wedge a quarter of the time, so good aim helps but never guarantees the result.
+func slippage() int { return []int{-1, 0, 0, 0, 0, 0, 0, 1}[rand.Intn(8)] }
+
+func (w *wheel) turnBy(t *Table, distance int) {
+	w.turned += distance
+	w.spin(t, (len(wedges)-w.turned%len(wedges))%len(wedges))
 }
 
 func (w *wheel) spin(t *Table, index int) {
@@ -139,7 +170,7 @@ func (w *wheel) spin(t *Table, index int) {
 }
 
 func (w *wheel) guess(t *Table, letter rune) {
-	w.used[letter] = true
+	w.used[letter], w.letter = true, string(letter)
 	hits, hidden := 0, 0
 	for _, r := range w.puzzles[w.index].Phrase {
 		f := foldLetter(r)
@@ -210,17 +241,36 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 		if w.phase != "spin" {
 			return errNotAllowed
 		}
-		w.spin(t, rand.Intn(len(wedges)))
+		if who.Role == RoleHost {
+			w.power = randomPower
+			w.turnBy(t, 3*len(wedges)+rand.Intn(len(wedges)))
+			return nil
+		}
+		var in struct {
+			Power *int `json:"power"`
+		}
+		if err := decode(payload, &in); err != nil {
+			return err
+		}
+		if in.Power == nil || *in.Power < 0 || *in.Power > maxSpinPower {
+			return errBadInput
+		}
+		w.power = *in.Power
+		w.turnBy(t, travel(w.power)+slippage())
 		return nil
 	case "letter":
 		var in struct {
 			Letter string `json:"letter"`
 		}
-		if w.phase != "guess" {
-			return errNotAllowed
-		}
 		if err := decode(payload, &in); err != nil {
 			return err
+		}
+		if w.phase == "spin" && in.Letter != "" && in.Letter == w.letter {
+			// The second half of a double tap, which is no mistake worth an error message.
+			return nil
+		}
+		if w.phase != "guess" {
+			return errNotAllowed
 		}
 		runes := []rune(in.Letter)
 		if len(runes) != 1 || foldLetter(runes[0]) == 0 || w.used[foldLetter(runes[0])] {
@@ -259,6 +309,10 @@ func (w *wheel) PlayerJoined(_ *Table, id string) {
 
 func (w *wheel) PlayerLeft(t *Table, id string) {
 	delete(w.bank, id)
+	w.PlayerAway(t, id)
+}
+
+func (w *wheel) PlayerAway(t *Table, id string) {
 	if w.turn == id && (w.phase == "spin" || w.phase == "guess") {
 		w.pass(t)
 	}
@@ -272,8 +326,8 @@ type tile struct {
 func (w *wheel) View(_ *Table, who Actor) any {
 	view := map[string]any{
 		"phase": w.phase, "number": w.index + 1, "total": len(w.puzzles), "wedges": wedges,
-		"wedge": w.wedge, "spins": w.spins, "double": w.double, "turn": w.turn,
-		"bank": w.bank, "winner": w.winner, "event": w.event,
+		"wedge": w.wedge, "turned": w.turned, "power": w.power, "spins": w.spins, "double": w.double, "turn": w.turn,
+		"bank": w.bank, "winner": w.winner, "event": w.event, "letter": w.letter, "solveBonus": wheelSolveBonus,
 	}
 	used := []string{}
 	for r := 'A'; r <= 'Z'; r++ {

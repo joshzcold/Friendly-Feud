@@ -1,5 +1,7 @@
 import { PartyGameId, PriceView } from "@/types/party";
 import { ReactNode, useId } from "react";
+import MonsterHead from "./fx/MonsterHead";
+import OwlHead from "./fx/OwlHead";
 
 /** Splits a title over two lines of similar length. */
 function twoLines(title: string) {
@@ -30,7 +32,7 @@ const OVAL: Lettering = { x: 180, y: 106, width: 230, gap: 52, maxSize: 60 };
 type LogoId = PartyGameId | "magic" | "pokemon";
 
 const LETTERING: Record<LogoId, Lettering> = {
-  magic: { x: 184, y: 112, width: 250, gap: 47, maxSize: 50 },
+  magic: { x: 172, y: 138, width: 240, gap: 39, maxSize: 41 },
   pokemon: { x: 168, y: 153, width: 240, gap: 40, maxSize: 42 },
   wheel: { x: 180, y: 111, width: 245, gap: 37, maxSize: 40 },
   price: { x: 204, y: 82, width: 250, gap: 48, maxSize: 52 },
@@ -186,49 +188,58 @@ function Sparkle({ x, y, size, color = "#fff7c2" }: { x: number; y: number; size
   );
 }
 
-/** A spell book with a wizard's hat and wand. */
+/** An owl in a wizard's hat leaning over a spell book, with its wand beside it. */
 function SpellBook({ id }: { id: string }) {
-  const corner = "M 0 0 H 40 Q 34 12 22 14 Q 14 22 12 34 Q 8 40 0 40 Z";
+  const corner = "M 0 0 H 34 Q 29 10 19 12 Q 12 19 10 29 Q 7 34 0 34 Z";
   return (
     <>
       <linearGradient id={`${id}leather`} x1="0" y1="1" x2="0.3" y2="0">
         <stop offset="0" stopColor="#2e1065" />
         <stop offset="1" stopColor="#7e22ce" />
       </linearGradient>
-      <g stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
-        <path d="M 22 52 Q 22 40 34 40 H 338 Q 346 40 346 48 V 206 H 38 Q 22 206 22 190 Z" fill="#1e0a45" />
-        <path d="M 34 178 H 340 V 200 H 38 Q 28 200 28 189 Q 28 178 34 178 Z" fill="#fef3c7" />
-        <path d="M 36 185 H 339 M 34 192 H 339" stroke="#b45309" strokeWidth="1.2" />
+      <g transform="translate(286 56) rotate(28)" stroke="#000" strokeWidth="2.5">
+        <rect x="-5" y="-26" width="10" height="80" rx="3" fill="#78350f" />
+        <rect x="-5" y="-26" width="10" height="14" rx="3" fill="#fef3c7" />
+      </g>
+      <Sparkle x={300} y={26} size={2} color="#fde047" />
+      <Sparkle x={262} y={36} size={0.8} />
+      <Sparkle x={330} y={58} size={0.8} />
+      <Sparkle x={98} y={34} size={0.9} />
+      <Sparkle x={62} y={58} size={1.3} color="#fde047" />
+      <Sparkle x={36} y={28} size={0.7} />
+      <g transform="translate(110 0) scale(0.7)">
         <path
-          d="M 22 48 Q 22 36 34 36 H 338 Q 346 36 346 44 V 180 H 36 Q 22 180 22 192 Z"
+          d="M 38 126 Q 38 54 100 54 Q 162 54 162 126 V 150 H 38 Z"
+          fill="#a855f7"
+          stroke="#000"
+          strokeWidth="3.6"
+        />
+        <OwlHead />
+      </g>
+      <g stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M 22 102 Q 22 90 34 90 H 338 Q 346 90 346 98 V 206 H 38 Q 22 206 22 190 Z" fill="#1e0a45" />
+        <path d="M 34 184 H 340 V 201 H 38 Q 28 201 28 192 Q 28 184 34 184 Z" fill="#fef3c7" />
+        <path d="M 36 190 H 339 M 34 195.5 H 339" stroke="#b45309" strokeWidth="1.2" />
+        <path
+          d="M 22 98 Q 22 86 34 86 H 338 Q 346 86 346 94 V 186 H 36 Q 22 186 22 196 Z"
           fill={`url(#${id}leather)`}
         />
       </g>
-      <path d="M 44 36 V 180" stroke="#000" strokeOpacity="0.45" strokeWidth="3" />
-      <g fill="none" stroke="#e9d5ff" strokeOpacity="0.35" strokeWidth="2">
-        <circle cx="194" cy="108" r="64" />
-        <circle cx="194" cy="108" r="55" />
-        <path d="M 206 72 A 38 38 0 1 0 230 124 A 32 32 0 1 1 206 72 Z" fill="#e9d5ff" fillOpacity="0.18" />
-        <circle cx="194" cy="108" r="59.5" strokeWidth="5" strokeDasharray="2 13.6" />
+      <path d="M 44 86 V 186" stroke="#000" strokeOpacity="0.45" strokeWidth="3" />
+      <g transform="translate(194 136) scale(0.68)" fill="none" stroke="#e9d5ff" strokeOpacity="0.35" strokeWidth="2.6">
+        <circle r="64" />
+        <circle r="55" />
+        <path d="M 12 -36 A 38 38 0 1 0 36 16 A 32 32 0 1 1 12 -36 Z" fill="#e9d5ff" fillOpacity="0.18" />
+        <circle r="59.5" strokeWidth="5" strokeDasharray="2 13.6" />
       </g>
       <g fill="#d97706" stroke="#000" strokeWidth="2" strokeLinejoin="round">
-        <path transform="translate(346 36) scale(-1 1)" d={corner} />
+        <path transform="translate(346 86) scale(-1 1)" d={corner} />
       </g>
-      <g transform="translate(74 42) rotate(-14)" stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
-        <path d="M -30 2 Q -14 -20 -8 -40 Q 4 -44 20 -32 Q 12 -32 12 -24 Q 18 -8 30 2 Z" fill="#1d4ed8" />
-        <path d="M -27 -3 Q 0 7 26 -3 L 31 5 Q 0 16 -32 5 Z" fill="#f59e0b" />
-        <ellipse cy="8" rx="50" ry="9" fill="#1d4ed8" />
-        <path d="M -27 -1 Q 0 9 27 -1 L 30 5 Q 0 14 -31 5 Z" fill="#f59e0b" />
+      <g fill="#7e22ce" stroke="#000" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M 134 76 Q 118 78 116 94 Q 120 102 126 96 Q 130 104 136 97 Q 142 102 146 92 Q 146 80 134 76 Z" />
+        <path d="M 226 76 Q 242 78 244 94 Q 240 102 234 96 Q 230 104 224 97 Q 218 102 214 92 Q 214 80 226 76 Z" />
       </g>
-      <Sparkle x={72} y={18} size={0.7} />
-      <g transform="translate(318 34) rotate(38)" stroke="#000" strokeWidth="2">
-        <rect x="-4" y="-14" width="8" height="66" rx="3" fill="#78350f" />
-        <rect x="-4" y="-14" width="8" height="12" rx="3" fill="#fef3c7" />
-      </g>
-      <Sparkle x={330} y={18} size={1.5} color="#fde047" />
-      <Sparkle x={296} y={14} size={0.6} />
-      <Sparkle x={300} y={60} size={0.55} />
-      <HangingTag id={id} x={318} y={154} turn={-10} />
+      <HangingTag id={id} x={320} y={146} turn={-10} />
     </>
   );
 }
@@ -258,24 +269,7 @@ function MonsterCard({ id }: { id: string }) {
           />
         </g>
       ))}
-      <g stroke="#000" strokeWidth="2.5" strokeLinejoin="round">
-        <path d="M 144 50 Q 116 50 112 82 Q 128 84 144 72 Z" fill="#6d28d9" />
-        <path d="M 216 50 Q 244 50 248 82 Q 232 84 216 72 Z" fill="#6d28d9" />
-        <path d="M 170 22 Q 170 8 184 3 Q 186 14 192 24 Z" fill="#fde68a" />
-        <path d="M 134 100 Q 130 20 180 20 Q 230 20 226 100 Z" fill="#a78bfa" />
-        <path d="M 156 24 Q 150 14 156 8 Q 162 14 168 20 Z" fill="#6d28d9" />
-      </g>
-      <ellipse cx="180" cy="80" rx="24" ry="16" fill="#ddd6fe" />
-      <g stroke="#000" strokeWidth="2">
-        <ellipse cx="160" cy="54" rx="11" ry="13" fill="#fff" />
-        <ellipse cx="200" cy="54" rx="11" ry="13" fill="#fff" />
-        <path d="M 168 74 Q 180 86 192 74" fill="none" strokeWidth="3" strokeLinecap="round" />
-        <path d="M 184 78 L 187 85 L 191 75.5 Z" fill="#fff" strokeWidth="1.2" />
-      </g>
-      <circle cx="162" cy="56" r="6.5" />
-      <circle cx="198" cy="56" r="6.5" />
-      <circle cx="164.5" cy="53" r="2.4" fill="#fff" />
-      <circle cx="200.5" cy="53" r="2.4" fill="#fff" />
+      <MonsterHead />
       <path
         d="M 30 94 H 330 Q 348 94 348 112 V 188 Q 348 206 330 206 H 30 Q 12 206 12 188 V 112 Q 12 94 30 94 Z"
         fill={`url(#${id}mat)`}

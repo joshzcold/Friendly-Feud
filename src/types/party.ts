@@ -14,6 +14,10 @@ export interface WheelView {
   total: number;
   wedges: { kind: "points" | "double" | "slip" | "spill"; value: number }[];
   wedge: number;
+  /** Wedges travelled in total, so the dial can keep turning from where it stopped. */
+  turned: number;
+  /** Power of the last spin from 0 to 100, or -1 when the host spun at random. */
+  power: number;
   spins: number;
   double: boolean;
   turn: string;
@@ -21,6 +25,9 @@ export interface WheelView {
   winner: string;
   event: "" | "hit" | "miss" | "double" | "slip" | "spill" | "solved" | "badsolve";
   used: string[];
+  /** The last letter guessed. */
+  letter: string;
+  solveBonus: number;
   words: { char: string; hidden: boolean }[][];
   hint?: string;
   answer?: string;
@@ -35,7 +42,7 @@ export interface PriceView {
   /** Set when every item is a card of that game. */
   cards: "" | "magic" | "pokemon";
   locked: string[];
-  results: { id: string; cents: number; points: number; bonus: boolean }[] | null;
+  results: { id: string; cents: number; points: number; bonus: boolean; skipped: boolean }[] | null;
   /** `image` is the id of an uploaded picture, or empty to show the emoji. */
   product?: { name: string; blurb: string; icon: string; image: string };
   cents?: number;
@@ -67,6 +74,8 @@ export interface QuarryView {
   question?: string;
   answer?: string;
   entries?: QuarryEntry[];
+  /** Only sent to the host. */
+  canUndo?: boolean;
   stakeLimit?: number;
 }
 
@@ -76,6 +85,8 @@ interface PartyStateBase {
   pack: string;
   role: PartyRole;
   you: string;
+  /** The look the host picked for the game window, or empty. */
+  theme: string;
   players: PartyPlayer[] | null;
   cue: { seq: number; name: string };
 }

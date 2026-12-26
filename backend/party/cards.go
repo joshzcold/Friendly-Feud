@@ -27,8 +27,10 @@ import (
 const (
 	maxCardResults   = 24
 	printingsPerName = 3
+	manyNames        = 6 // from here on, each name is listed once to leave room for the others
 	maxRandomCards   = 20
 	minRandomCents   = 200
+	maxRandomTries   = 12 // cards looked up for each one wanted, as many have no price
 	cardTTL          = 12 * time.Hour
 	userAgent        = "party-price-game/1.0"
 )
@@ -137,15 +139,29 @@ next:
 		if x.rank != y.rank {
 			return x.rank < y.rank
 		}
+		// Inside a name, the best known cards are nearly always the dearest: "lotus" should offer Black Lotus early.
+		if x.rank == 2 && l.cards[x.index].Cents != l.cards[y.index].Cents {
+			return l.cards[x.index].Cents > l.cards[y.index].Cents
+		}
 		if l.cards[x.index].name != l.cards[y.index].name {
 			return l.cards[x.index].name < l.cards[y.index].name
 		}
 		return l.cards[x.index].Cents > l.cards[y.index].Cents
 	})
+	starting := map[string]bool{}
+	for _, m := range matches {
+		if m.rank == 1 {
+			starting[l.cards[m.index].name] = true
+		}
+	}
+	limit := printingsPerName
+	if len(starting) > manyNames {
+		limit = 1
+	}
 	found, printings := []cardInfo{}, map[string]int{}
 	for _, m := range matches {
 		card := l.cards[m.index]
-		if printings[card.name]++; m.rank == 1 && printings[card.name] > printingsPerName {
+		if printings[card.name]++; (m.rank == 1 || m.rank == 2) && printings[card.name] > limit {
 			continue
 		}
 		if found = append(found, card); len(found) == maxCardResults {
@@ -406,6 +422,38 @@ func (s *cardStore) image(ref string) (picture, error) {
 	})
 }
 
+// priceBands are the lowest prices of each band, and bandOrder how often a random deck draws from it.
+var (
+	priceBands = []int{minRandomCents, 1000, 5000, 20000}
+	bandOrder  = []int{0, 1, 2, 1, 0, 3, 1, 2, 0, 1}
+)
+
+// spread mixes cheap and dear cards. An even draw would be mostly cards of a few dollars.
+func spread(cards []cardInfo, order []int, count int) []cardInfo {
+	bands := make([][]cardInfo, len(priceBands))
+	for _, i := range order {
+		for band := len(priceBands) - 1; band >= 0; band-- {
+			if cards[i].Cents >= priceBands[band] {
+				bands[band] = append(bands[band], cards[i])
+				break
+			}
+		}
+	}
+	picked := []cardInfo{}
+	for step, empty := 0, 0; len(picked) < count && empty < len(bandOrder); step++ {
+		band := bandOrder[step%len(bandOrder)]
+		if len(bands[band]) == 0 {
+			empty++
+			continue
+		}
+		empty = 0
+		picked = append(picked, bands[band][0])
+		bands[band] = bands[band][1:]
+	}
+	rand.Shuffle(len(picked), func(i, j int) { picked[i], picked[j] = picked[j], picked[i] })
+	return picked
+}
+
 // random skips cards worth next to nothing, because guessing between ten and twenty cents is no fun.
 func (s *cardStore) random(kind string, count int) ([]cardInfo, error) {
 	list, err := s.list(kind)
@@ -415,25 +463,38 @@ func (s *cardStore) random(kind string, count int) ([]cardInfo, error) {
 	picked := []cardInfo{}
 	order := rand.Perm(len(list.cards))
 	if kind == "magic" {
+		return spread(list.cards, order, count), nil
+	}
+	// The deck is ready with the first cards that have a price, so one slow answer does not hold up the rest.
+	order = order[:min(maxRandomTries*count, len(order))]
+	next, found, enough := make(chan int), make(chan cardInfo), make(chan struct{})
+	defer close(enough)
+	go func() {
+		defer close(next)
 		for _, i := range order {
-			if len(picked) < count && list.cards[i].Cents >= minRandomCents {
-				picked = append(picked, list.cards[i])
+			select {
+			case next <- i:
+			case <-enough:
+				return
 			}
 		}
-		return picked, nil
+	}()
+	for range cap(s.slots) {
+		go func() {
+			for i := range next {
+				card, _ := s.lookup(list.cards[i].Ref)
+				select {
+				case found <- card:
+				case <-enough:
+					return
+				}
+			}
+		}()
 	}
-	for tries := 0; len(picked) < count && len(order) > 0 && tries < 6; tries++ {
-		batch := order[:min(2*count, len(order))]
-		order = order[len(batch):]
-		found := make([]cardInfo, len(batch))
-		var wait sync.WaitGroup
-		for slot, i := range batch {
-			wait.Go(func() { found[slot], _ = s.lookup(list.cards[i].Ref) })
-		}
-		wait.Wait()
-		for _, card := range found {
-			if len(picked) < count && card.Cents >= minRandomCents {
-				picked = append(picked, card)
+	for range order {
+		if card := <-found; card.Cents >= minRandomCents {
+			if picked = append(picked, card); len(picked) == count {
+				break
 			}
 		}
 	}

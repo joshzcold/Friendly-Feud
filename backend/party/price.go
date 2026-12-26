@@ -12,7 +12,9 @@ const (
 	priceMaxPoints   = 1000
 	priceBonus       = 500
 	priceBonusWithin = 0.02
-	priceMaxCents    = 100_000_000
+	// A dollar off also earns the bonus once an item costs this much, since 2% of it is less than a dollar.
+	priceDollarFrom = 1000
+	priceMaxCents   = 100_000_000
 )
 
 type product struct {
@@ -34,6 +36,8 @@ type priceResult struct {
 	Cents  int    `json:"cents"`
 	Points int    `json:"points"`
 	Bonus  bool   `json:"bonus"`
+	// Skipped is set for players who were there but did not guess.
+	Skipped bool `json:"skipped"`
 }
 
 type price struct {
@@ -46,6 +50,7 @@ type price struct {
 	phase    string // ready, guess, reveal, done
 	guesses  map[string]int
 	results  []priceResult
+	finished map[int][]priceResult // results by item, so going back shows them instead of paying out twice
 	// hideFromHost lets the host guess along, so it outlives a change of pack.
 	hideFromHost bool
 }
@@ -117,7 +122,7 @@ func (p *price) Load(pack []byte) error {
 		})
 		data.Products = data.Products[:data.Rounds]
 	}
-	*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}}
+	*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}, finished: map[int][]priceResult{}}
 	return nil
 }
 
@@ -126,10 +131,12 @@ func (p *price) Picture(id string) (picture, bool) {
 	return pic, ok
 }
 
+// scoreGuess treats half the price and twice the price as equally far off.
 func scoreGuess(guess, actual int) (points int, bonus bool) {
-	off := math.Abs(float64(guess-actual)) / float64(actual)
-	points = int(math.Round(math.Max(0, 1-off) * priceMaxPoints))
-	if off <= priceBonusWithin {
+	low, high := float64(min(guess, actual)), float64(max(guess, actual))
+	points = int(math.Round(low / high * priceMaxPoints))
+	off := high - low
+	if off <= priceBonusWithin*float64(actual) || (off <= 100 && actual >= priceDollarFrom) {
 		return points + priceBonus, true
 	}
 	return points, false
@@ -141,13 +148,23 @@ func (p *price) reveal(t *Table) {
 	for _, player := range t.Players {
 		guess, ok := p.guesses[player.ID]
 		if !ok {
+			if player.Connected {
+				p.results = append(p.results, priceResult{ID: player.ID, Skipped: true})
+			}
 			continue
 		}
 		points, bonus := scoreGuess(guess, actual)
 		player.Score += points
-		p.results = append(p.results, priceResult{player.ID, guess, points, bonus})
+		p.results = append(p.results, priceResult{ID: player.ID, Cents: guess, Points: points, Bonus: bonus})
 	}
-	sort.SliceStable(p.results, func(i, j int) bool { return p.results[i].Points > p.results[j].Points })
+	sort.SliceStable(p.results, func(i, j int) bool {
+		a, b := p.results[i], p.results[j]
+		if a.Skipped != b.Skipped {
+			return b.Skipped
+		}
+		return a.Points > b.Points
+	})
+	p.finished[p.index] = p.results
 	p.phase = "reveal"
 	t.cue("right")
 }
@@ -156,6 +173,8 @@ func (p *price) goTo(round int) {
 	p.index, p.phase, p.guesses, p.results = round, "guess", map[string]int{}, nil
 	if round == titleRound {
 		p.phase = "ready"
+	} else if results, ok := p.finished[round]; ok {
+		p.phase, p.results = "reveal", results
 	}
 }
 
@@ -198,9 +217,6 @@ func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 		if in.Cents <= 0 || in.Cents > priceMaxCents {
 			return errBadInput
 		}
-		if _, locked := p.guesses[who.ID]; locked {
-			return errNotAllowed
-		}
 		p.guesses[who.ID] = wholeUnits(in.Cents)
 		t.cue("lock")
 		return nil
@@ -211,6 +227,8 @@ func (p *price) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 func (p *price) PlayerJoined(*Table, string) {}
 
 func (p *price) PlayerLeft(_ *Table, id string) { delete(p.guesses, id) }
+
+func (p *price) PlayerAway(*Table, string) {}
 
 func (p *price) View(t *Table, who Actor) any {
 	locked := []string{}

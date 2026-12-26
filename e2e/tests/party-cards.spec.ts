@@ -29,7 +29,8 @@ for (const [game, source] of [
     await page.locator("#pack-price").click();
     await expect(board.locator('[data-logo="price"]')).toBeVisible();
     await page.locator(`#random-${game}`).click();
-    await expect(board.locator(`[data-logo="${game}"]`)).toBeVisible();
+    // Random Pokémon cards wait for live prices from another site.
+    await expect(board.locator(`[data-logo="${game}"]`)).toBeVisible({ timeout: 15000 });
     await page.locator(`#pack-price-${game}`).click();
     await page.locator("#partyStart").click();
     await expect(page.locator("main")).toContainText(source);

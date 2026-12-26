@@ -82,7 +82,9 @@ export function useParty() {
         saveSession(session);
         rejoin.current = { action: "get_back_in", room: session.room, id: session.id, token: session.token };
       } else if (data.action === "quit") {
-        if (rejoin.current?.action === "get_back_in") forgetSession(rejoin.current.token);
+        // A player who quits with points keeps their seat, so the lobby can offer the way back.
+        if (data.keep) writeSession("sessionStorage", null);
+        else if (rejoin.current?.action === "get_back_in") forgetSession(rejoin.current.token);
         setPreviousRoom(lastRoom());
         rejoin.current = null;
         setState(null);

@@ -28,7 +28,8 @@ export type Product = Extra & {
 export type Clue = Extra & { question: string; answer: string };
 export type Seam = Extra & { name: string; gems: Clue[] };
 
-export type WheelPack = Extra & { puzzles: Puzzle[] };
+/** `rounds` works as in PricePack. */
+export type WheelPack = Extra & { puzzles: Puzzle[]; rounds?: number };
 export type PricePack = Extra & {
   currency: string;
   products: Product[];
@@ -36,7 +37,12 @@ export type PricePack = Extra & {
   rounds?: number;
   credit?: string;
 };
-export type QuarryPack = Extra & { seams: Seam[]; last: Clue & { topic: string } };
+export type QuarryPack = Extra & {
+  seams: Seam[];
+  last: Clue & { topic: string };
+  /** How many random topics to play. 0 or missing plays them all in order. */
+  topics?: number;
+};
 
 export interface PackByGame {
   wheel: WheelPack;
@@ -144,14 +150,14 @@ export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackError
     });
     return errors;
   },
-  quarry: ({ seams, last }) => {
+  quarry: ({ seams, last, topics }) => {
     const errors: PackErrors = {};
     const checkClue = (clue: Clue, id: string) => {
       if (!clue.question.trim()) errors[`${id}Question`] = REQUIRED;
       if (!clue.answer.trim()) errors[`${id}Answer`] = REQUIRED;
     };
     if (!seams.length) errors.seams = NEEDS_ONE;
-    if (seams.length > MAX_SEAMS) errors.seams = TOO_MANY;
+    if (seams.length > MAX_SEAMS && !topics) errors.seams = TOO_MANY;
     seams.forEach((seam, s) => {
       if (!seam.name.trim()) errors[`seam${s}Name`] = REQUIRED;
       if (!seam.gems.length) errors[`seam${s}Gems`] = NEEDS_ONE;
