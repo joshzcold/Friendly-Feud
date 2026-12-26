@@ -14,8 +14,7 @@ func newAvatarTestRoom(t *testing.T) (*MemoryStore, *Client, string) {
 	memoryStore := withMemoryStore(t)
 	room := InitalizeRoom(nil, "AVTR")
 	t.Cleanup(func() {
-		close(room.cleanup)
-		room.Hub.stop <- true
+		room.Hub.Stop()
 	})
 	playerClient := &Client{send: make(chan []byte, 8), stop: make(chan bool, 1)}
 	playerID := registerPlayer(&room, "Player", playerClient)

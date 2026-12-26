@@ -4,6 +4,8 @@
 
 package api
 
+import "sync"
+
 // Hub maintains the set of active clients and broadcasts messages to the
 // clients.
 type Hub struct {
@@ -19,8 +21,9 @@ type Hub struct {
 	// Unregister requests from clients.
 	unregister chan *Client
 
-	// unregister all client and stop routine
-	stop chan bool
+	// Closed by Stop to end run and release pending senders.
+	done     chan struct{}
+	stopOnce sync.Once
 }
 
 func NewHub() *Hub {
@@ -28,9 +31,30 @@ func NewHub() *Hub {
 		broadcast:  make(chan []byte),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
-		stop:       make(chan bool),
+		done:       make(chan struct{}),
 		clients:    make(map[*Client]bool),
 	}
+}
+
+// Broadcast sends a message to every client, or drops it if the hub has stopped.
+func (h *Hub) Broadcast(message []byte) {
+	select {
+	case h.broadcast <- message:
+	case <-h.done:
+	}
+}
+
+// Register adds a client to the hub, or does nothing if the hub has stopped.
+func (h *Hub) Register(client *Client) {
+	select {
+	case h.register <- client:
+	case <-h.done:
+	}
+}
+
+// Stop disconnects all clients and ends run. It is safe to call more than once.
+func (h *Hub) Stop() {
+	h.stopOnce.Do(func() { close(h.done) })
 }
 
 func (h *Hub) run() {
@@ -40,9 +64,6 @@ func (h *Hub) run() {
 				client.conn.Close()
 			}
 		}
-		close(h.register)
-		close(h.unregister)
-		close(h.broadcast)
 	}()
 	for {
 		select {
@@ -67,7 +88,7 @@ func (h *Hub) run() {
 					delete(h.clients, client)
 				}
 			}
-		case <-h.stop:
+		case <-h.done:
 			return
 		}
 	}

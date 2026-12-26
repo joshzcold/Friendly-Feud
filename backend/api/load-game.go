@@ -58,7 +58,7 @@ func LoadGame(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.broadcast <- message
+	room.Hub.Broadcast(message)
 	s.writeRoom(event.Room, room)
 	return GameError{}
 }

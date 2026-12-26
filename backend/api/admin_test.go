@@ -62,8 +62,7 @@ func TestAdminRoomsHandlerRejectsMalformedDeleteBody(t *testing.T) {
 		t.Fatalf("failed to write room: %s", gameError.message)
 	}
 	t.Cleanup(func() {
-		close(room.cleanup)
-		room.Hub.stop <- true
+		room.Hub.Stop()
 	})
 
 	request := httptest.NewRequest(http.MethodDelete, "/api/internal/admin/rooms", strings.NewReader("{bad json"))
@@ -87,8 +86,7 @@ func TestAdminRoomsHandlerAllowsEmptyDeleteBodyForEndAll(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if _, gameError := memoryStore.getRoom(nil, "ABCD"); gameError.code == "" {
-			close(room.cleanup)
-			room.Hub.stop <- true
+			room.Hub.Stop()
 		}
 	})
 

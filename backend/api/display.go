@@ -26,7 +26,7 @@ func GameWindow(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	room.Hub.register <- client
-	room.Hub.broadcast <- message
+	room.Hub.Register(client)
+	room.Hub.Broadcast(message)
 	return GameError{}
 }
