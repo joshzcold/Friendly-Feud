@@ -91,6 +91,9 @@ func Quit(client *Client, event *Event) GameError {
 		return storeError
 	}
 	if event.Host {
+		if event.HostPassword != room.HostPassword {
+			return GameError{code: UNAUTHENTICATED, message: "Unauthorized"}
+		}
 		return quitHost(&room, event)
 	}
 	err := quitPlayer(&room, client, event)

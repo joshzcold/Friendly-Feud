@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -32,7 +33,6 @@ type ActionFunc func(*Client, *Event) GameError
 var recieveActions = map[string]ActionFunc{
 	"buzz":              Buzz,
 	"change_lang":       ChangeLanguage,
-	"data":              NewData,
 	"game_window":       GameWindow,
 	"get_back_in":       GetBackIn,
 	"host_room":         HostRoom,
@@ -55,6 +55,7 @@ var hostRecieveActions = map[string]ActionFunc{
 	"buzzer_screen_buzz":     BuzzerScreenBuzz,
 	"load_game":              LoadGame,
 	"clearbuzzers":           ClearBuzzers,
+	"data":                   NewData,
 }
 
 func parseEvent(message []byte) (*Event, error) {
@@ -62,6 +63,10 @@ func parseEvent(message []byte) (*Event, error) {
 	err := json.Unmarshal(message, &event)
 	if err != nil {
 		return nil, err
+	}
+	// JSON null decodes to a nil event without an error
+	if event == nil {
+		return nil, errors.New("event is null")
 	}
 	return event, nil
 }

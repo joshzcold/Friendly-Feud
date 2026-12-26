@@ -3,8 +3,9 @@ import { avatarsEnabled } from "@/lib/avatars";
 import { getTeamDisplayName } from "@/lib/utils";
 import { Avatar, Game } from "@/src/types/game";
 import { Eye, EyeOff, UserX } from "lucide-react";
-import { Dispatch, RefObject, SetStateAction } from "react";
+import { Dispatch, RefObject, SetStateAction, useContext } from "react";
 import { useTranslation } from "react-i18next";
+import { GameContext } from "../../pages";
 
 interface PlayerActionButtonsProps {
   player: Player;
@@ -18,6 +19,7 @@ interface PlayerActionButtonsProps {
 
 function PlayerActionButtons({ player, game, setGame, ws, room, teamNumber, index }: PlayerActionButtonsProps) {
   const { t } = useTranslation();
+  const { hostPassword } = useContext(GameContext);
 
   const toggleVisibility = () => {
     game.registeredPlayers[player.id].hidden = !game.registeredPlayers[player.id].hidden;
@@ -28,6 +30,7 @@ function PlayerActionButtons({ player, game, setGame, ws, room, teamNumber, inde
         action: "data",
         data: game,
         room,
+        hostPassword,
       })
     );
   };

@@ -66,6 +66,7 @@ export default function Home() {
           host: host,
           id: playerID,
           room: registeredRoomCode,
+          hostPassword,
         })
       );
     } else {
