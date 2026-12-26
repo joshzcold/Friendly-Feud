@@ -124,7 +124,12 @@ for (const game of ["wheel", "price", "quarry"]) {
     await page.goto(`/party/create?game=${game}`);
     const example = await (await page.request.get(`/api/party/packs/${game}`)).json();
     await page.locator("#creatorExample").click();
-    await expect(page.locator("#puzzle1Phrase, #product1Name, #seam1Name")).toBeVisible();
+    const [field, value] = {
+      wheel: ["#puzzle1Phrase", example.puzzles?.[1].phrase],
+      price: ["#product1Name", example.products?.[1].name],
+      quarry: ["#seam1Name", example.seams?.[1].name],
+    }[game]!;
+    await expect(page.locator(field)).toHaveValue(value);
     const { pack } = await save(page);
     expect(pack).toEqual(example);
   });

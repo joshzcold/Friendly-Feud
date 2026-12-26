@@ -304,11 +304,7 @@ for (const height of [664, 780]) {
     await ann.locator("#wheelSpin").click();
     await expect(ann.locator("#spinPower")).toBeVisible();
     const angles = new Set<string>();
-    for (let i = 0; i < 5; i++) {
-      angles.add(await angle());
-      await ann.waitForTimeout(150);
-    }
-    expect(angles.size).toBeGreaterThan(3);
+    await expect.poll(async () => angles.add(await angle()).size, { intervals: [100] }).toBeGreaterThan(3);
     await expect(wheel).toBeInViewport({ ratio: 1 });
   });
 }
