@@ -7,6 +7,7 @@ import {
   blankSeam,
   Clue,
   isCard,
+  LastDig,
   MAX_GEMS,
   MAX_SEAMS,
   PackErrors,
@@ -34,11 +35,48 @@ function ListError({ id, errors }: { id: string; errors: PackErrors }) {
   return errors[id] ? <ErrorText id={`${id}Error`}>{t(errors[id])}</ErrorText> : null;
 }
 
+interface CountFieldProps {
+  id: string;
+  label: string;
+  value?: number;
+  max: number;
+  errors: PackErrors;
+  onChange: (count: number) => void;
+}
+
+/** How many of a list to draw at random, or empty to play them all. */
+function CountField({ id, value, errors, onChange, ...rest }: CountFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <Field
+      id={id}
+      type="number"
+      min="0"
+      step="1"
+      placeholder={t("All, in order")}
+      value={value || ""}
+      error={errors[id]}
+      onChange={(count) => onChange(Number(count))}
+      {...rest}
+    />
+  );
+}
+
 export function WheelEditor({ pack, errors, onChange }: EditorProps<WheelPack>) {
   const { t } = useTranslation();
   const setPuzzles = (puzzles: WheelPack["puzzles"]) => onChange({ ...pack, puzzles });
   return (
     <>
+      <Panel>
+        <CountField
+          id="rounds"
+          label={t("Random puzzles to play")}
+          value={pack.rounds}
+          max={pack.puzzles.length}
+          errors={errors}
+          onChange={(rounds) => onChange({ ...pack, rounds })}
+        />
+      </Panel>
       {pack.puzzles.map((puzzle, i) => {
         const id = `puzzle${i}`;
         const name = t("Puzzle {{number}}", { number: i + 1 });
@@ -96,17 +134,13 @@ export function PriceEditor({ pack, errors, onChange }: EditorProps<PricePack>) 
             error={errors.currency}
             onChange={(currency) => onChange({ ...pack, currency: currency.toUpperCase() })}
           />
-          <Field
+          <CountField
             id="rounds"
             label={t("Random items to play")}
-            type="number"
-            min="0"
+            value={pack.rounds}
             max={pack.products.length}
-            step="1"
-            placeholder={t("All, in order")}
-            value={pack.rounds || ""}
-            error={errors.rounds}
-            onChange={(rounds) => onChange({ ...pack, rounds: Number(rounds) })}
+            errors={errors}
+            onChange={(rounds) => onChange({ ...pack, rounds })}
           />
           <Field
             id="credit"
@@ -250,8 +284,21 @@ function SeamEditor({ id, seam, errors, onChange }: { id: string } & Omit<Editor
 export function QuarryEditor({ pack, errors, onChange }: EditorProps<QuarryPack>) {
   const { t } = useTranslation();
   const setSeams = (seams: Seam[]) => onChange({ ...pack, seams });
+  const endings = [pack.last, ...(pack.lasts ?? [])];
+  const setEndings = ([last, ...lasts]: LastDig[]) =>
+    onChange(lasts.length || pack.lasts ? { ...pack, last, lasts } : { ...pack, last });
   return (
     <>
+      <Panel>
+        <CountField
+          id="topics"
+          label={t("Random topics to play")}
+          value={pack.topics}
+          max={Math.min(pack.seams.length, MAX_SEAMS)}
+          errors={errors}
+          onChange={(topics) => onChange({ ...pack, topics })}
+        />
+      </Panel>
       {pack.seams.map((seam, s) => {
         const id = `seam${s}`;
         const name = t("Topic {{number}}", { number: s + 1 });
@@ -273,22 +320,41 @@ export function QuarryEditor({ pack, errors, onChange }: EditorProps<QuarryPack>
       <ListError id="seams" errors={errors} />
       <AddButton
         id="addSeam"
-        disabled={pack.seams.length >= MAX_SEAMS}
+        disabled={pack.seams.length >= MAX_SEAMS && !pack.topics}
         onClick={() => setSeams([...pack.seams, blankSeam()])}
       >
         {t("Add a topic")}
       </AddButton>
-      <Panel title={t("The Last Dig")}>
-        <div className="flex flex-col gap-3">
-          <Field
-            id="lastTopic"
-            label={t("Topic")}
-            value={pack.last.topic}
-            onChange={(topic) => onChange({ ...pack, last: { ...pack.last, topic } })}
-          />
-          <ClueFields id="last" clue={pack.last} errors={errors} onChange={(last) => onChange({ ...pack, last })} />
-        </div>
-      </Panel>
+      {endings.map((ending, i) => {
+        const id = i ? `last${i}` : "last";
+        const name = endings.length > 1 ? `${t("The Last Dig")} ${t("number", { count: i + 1 })}` : t("The Last Dig");
+        const set = (next: LastDig) => setEndings(replaceAt(endings, i, next));
+        return (
+          <Panel
+            key={id}
+            title={name}
+            actions={
+              endings.length > 1 && <RowActions id={id} name={name} list={endings} index={i} onChange={setEndings} />
+            }
+          >
+            <div className="flex flex-col gap-3">
+              <Field
+                id={`${id}Topic`}
+                label={t("Topic")}
+                value={ending.topic}
+                onChange={(topic) => set({ ...ending, topic })}
+              />
+              <ClueFields id={id} clue={ending} errors={errors} onChange={set} />
+            </div>
+          </Panel>
+        );
+      })}
+      {endings.length > 1 && (
+        <p className="text-sm text-foreground opacity-80">{t("Each game ends with one of these, picked at random")}</p>
+      )}
+      <AddButton id="addLast" onClick={() => setEndings([...endings, { topic: "", ...blankClue() }])}>
+        {t("Add another ending")}
+      </AddButton>
     </>
   );
 }

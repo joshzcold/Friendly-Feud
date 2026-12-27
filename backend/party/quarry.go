@@ -54,6 +54,7 @@ type quarry struct {
 	entries    map[string]*digEntry
 	digPhase   string // where the last dig was left, so going there again picks it up
 	verdict    *verdict
+	restart    func()
 }
 
 // verdict is the last judgement on a gem, kept so the host can take it back.
@@ -88,19 +89,20 @@ func (q *quarry) Load(pack []byte) error {
 	if slices.ContainsFunc(lasts, func(l lastDig) bool { return blank(l.clue) }) {
 		return errBadPack
 	}
-	if data.Topics > 0 {
-		data.Topics = min(data.Topics, len(data.Seams))
-		rand.Shuffle(len(data.Seams), func(i, j int) { data.Seams[i], data.Seams[j] = data.Seams[j], data.Seams[i] })
-		data.Seams = data.Seams[:data.Topics]
+	q.restart = func() {
+		restart, seams := q.restart, draw(data.Seams, data.Topics)
+		s := rand.Intn(len(seams))
+		*q = quarry{
+			seams: seams, last: lasts[rand.Intn(len(lasts))], phase: "ready", digPhase: "stake",
+			mined: map[[2]int]bool{}, locked: map[string]bool{}, entries: map[string]*digEntry{},
+			motherlode: [2]int{s, rand.Intn(len(seams[s].Gems))}, restart: restart,
+		}
 	}
-	s := rand.Intn(len(data.Seams))
-	*q = quarry{
-		seams: data.Seams, last: lasts[rand.Intn(len(lasts))], phase: "ready", digPhase: "stake",
-		mined: map[[2]int]bool{}, locked: map[string]bool{}, entries: map[string]*digEntry{},
-		motherlode: [2]int{s, rand.Intn(len(data.Seams[s].Gems))},
-	}
+	q.restart()
 	return nil
 }
+
+func (q *quarry) Restart() { q.restart() }
 
 func (q *quarry) value() int {
 	value := (q.pick[1] + 1) * quarryGemValue

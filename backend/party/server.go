@@ -43,6 +43,7 @@ type Server struct {
 	upgrader websocket.Upgrader
 	mu       sync.Mutex
 	rooms    map[string]*Room
+	uploads  *quota
 }
 
 type Room struct {
@@ -51,7 +52,6 @@ type Room struct {
 	hostToken        string
 	game             string
 	pack             string // built-in pack in play, or "" for an uploaded one
-	upload           []byte // the uploaded pack, kept for playing it again
 	engine           Engine
 	theme            string // chosen by the host for the game window, or "" to leave it alone
 	mascotHidden     bool
@@ -60,6 +60,8 @@ type Room struct {
 	logo             string // id of the uploaded logo, or ""
 	music            music
 	media            map[string]picture // the uploaded logo and track
+	quota            *quota
+	held             map[string]int // what each kind of upload takes from the quota
 	table            Table
 	conns            map[*conn]Actor
 	lastActive       time.Time
@@ -93,6 +95,7 @@ func NewServer(cfg Config) *Server {
 		upgrader: websocket.Upgrader{CheckOrigin: cfg.CheckOrigin},
 		rooms:    map[string]*Room{},
 		cards:    newCardStore(),
+		uploads:  &quota{max: maxUploadBytes},
 	}
 }
 
@@ -166,9 +169,12 @@ func (s *Server) createRoom(game, pack string) (*Room, error) {
 	} else if err := loadBuiltIn(engine, game, pack); err != nil {
 		return nil, err
 	}
-	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, music: music{Volume: defaultVolume}, conns: map[*conn]Actor{}, lastActive: time.Now()}
+	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, music: music{Volume: defaultVolume}, conns: map[*conn]Actor{}, lastActive: time.Now(), quota: s.uploads}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(s.rooms) >= maxRooms {
+		return nil, errServerFull
+	}
 	room.code = newCode()
 	for s.rooms[room.code] != nil {
 		room.code = newCode()
@@ -219,6 +225,9 @@ func (r *Room) close() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
+	for kind := range r.held {
+		r.hold(kind, 0)
+	}
 	for c := range r.conns {
 		c.push(map[string]string{"action": "quit"})
 	}
@@ -294,7 +303,8 @@ func (r *Room) leave(id string) {
 	if p == nil {
 		return
 	}
-	if p.Score == 0 {
+	engine, ok := r.engine.(unsavedPoints)
+	if p.Score == 0 && !(ok && engine.Unsaved(id)) {
 		r.removePlayer(id)
 		return
 	}
@@ -309,18 +319,11 @@ func (r *Room) leave(id string) {
 }
 
 // replay starts the same game over with everyone still seated.
-func (r *Room) replay() error {
-	if r.pack == "" {
-		if err := r.engine.Load(r.upload); err != nil {
-			return err
-		}
-	} else if err := loadBuiltIn(r.engine, r.game, r.pack); err != nil {
-		return err
-	}
+func (r *Room) replay() {
+	r.engine.Restart()
 	for _, p := range r.table.Players {
 		p.Score = 0
 	}
-	return nil
 }
 
 func (s *Server) enter(c *conn, in inbound) error {
@@ -434,17 +437,24 @@ func (r *Room) act(who Actor, in inbound) error {
 		if err != nil {
 			return err
 		}
-		r.game, r.pack, r.engine, r.upload = in.Game, in.Game, engine, nil
+		r.game, r.pack, r.engine = in.Game, in.Game, engine
+		r.hold("pack", 0)
 	case "pick_pack":
 		if err := loadBuiltIn(r.engine, r.game, in.Pack); err != nil {
 			return err
 		}
-		r.pack, r.upload = in.Pack, nil
+		r.pack = in.Pack
+		r.hold("pack", 0)
 	case "load_pack":
-		if err := r.engine.Load(in.Payload); err != nil {
+		before := r.held["pack"]
+		if err := r.hold("pack", len(in.Payload)); err != nil {
 			return err
 		}
-		r.pack, r.upload = "", in.Payload
+		if err := r.engine.Load(in.Payload); err != nil {
+			r.hold("pack", before)
+			return err
+		}
+		r.pack = ""
 	case "set_theme":
 		if !themeName.MatchString(in.Name) {
 			return errBadInput
@@ -457,13 +467,13 @@ func (r *Room) act(who Actor, in inbound) error {
 	case "hide_code":
 		r.codeHidden = in.Hidden
 	case "upload_logo":
-		return r.swapMedia(&r.logo, in.Payload, decodePicture)
+		return r.swapMedia("logo", &r.logo, in.Payload, decodePicture)
 	case "upload_music":
-		return r.swapMedia(&r.music.Track, in.Payload, decodeTrack)
+		return r.swapMedia("music", &r.music.Track, in.Payload, decodeTrack)
 	case "set_music":
 		return r.setMusic(in.Payload)
 	case "replay":
-		return r.replay()
+		r.replay()
 	case "adjust_score":
 		if in.Points < -10000 || in.Points > 10000 {
 			return errBadInput
@@ -520,16 +530,22 @@ func (s *Server) serveWs(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		data, err := io.ReadAll(slowReader{ws, message})
+		data, taken, err := s.uploads.readWithin(slowReader{ws, message})
+		if err == errServerFull {
+			c.fail(err)
+			continue
+		}
 		if err != nil {
 			return
 		}
 		var in inbound
 		if json.Unmarshal(data, &in) != nil {
-			c.fail(errBadInput)
-			continue
+			err = errBadInput
+		} else {
+			err = s.handle(c, in)
 		}
-		if err := s.handle(c, in); err != nil {
+		s.uploads.take(-taken)
+		if err != nil {
 			c.fail(err)
 		}
 	}

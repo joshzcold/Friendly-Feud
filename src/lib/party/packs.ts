@@ -37,9 +37,12 @@ export type PricePack = Extra & {
   rounds?: number;
   credit?: string;
 };
+export type LastDig = Clue & { topic: string };
 export type QuarryPack = Extra & {
   seams: Seam[];
-  last: Clue & { topic: string };
+  last: LastDig;
+  /** More endings. One is picked at random from these and `last`. */
+  lasts?: LastDig[];
   /** How many random topics to play. 0 or missing plays them all in order. */
   topics?: number;
 };
@@ -71,6 +74,9 @@ const bytes = (value: string) => new TextEncoder().encode(value).length;
 const objects = (value: unknown) => (Array.isArray(value) ? value.filter(isObject) : []);
 const toClue = (value: Extra): Clue => ({ ...value, question: text(value.question), answer: text(value.answer) });
 
+const toLast = (value: Extra): LastDig => ({ ...toClue(value), topic: text(value.topic) });
+const toCount = (value: unknown) => (typeof value === "number" ? value : 0);
+
 export type OpenedPack = { [G in PartyGameId]: { game: G; pack: PackByGame[G] } }[PartyGameId];
 
 /** Works out which game a file is for. Missing fields become blanks, so a half finished file can be completed. */
@@ -78,7 +84,9 @@ export function openPack(data: unknown): OpenedPack {
   if (isObject(data)) {
     if (Array.isArray(data.puzzles)) {
       const puzzles = objects(data.puzzles).map((p) => ({ ...p, hint: text(p.hint), phrase: text(p.phrase) }));
-      return { game: "wheel", pack: { ...data, puzzles } };
+      const pack: WheelPack = { ...data, puzzles };
+      if ("rounds" in data) pack.rounds = toCount(data.rounds);
+      return { game: "wheel", pack };
     }
     if (Array.isArray(data.products)) {
       const products = objects(data.products).map((p) => ({
@@ -91,14 +99,16 @@ export function openPack(data: unknown): OpenedPack {
         ...("card" in p && { card: text(p.card) }),
       }));
       const pack: PricePack = { ...data, currency: text(data.currency) || "USD", products };
-      if ("rounds" in data) pack.rounds = typeof data.rounds === "number" ? data.rounds : 0;
+      if ("rounds" in data) pack.rounds = toCount(data.rounds);
       if ("credit" in data) pack.credit = text(data.credit);
       return { game: "price", pack };
     }
     if (Array.isArray(data.seams)) {
       const seams = objects(data.seams).map((s) => ({ ...s, name: text(s.name), gems: objects(s.gems).map(toClue) }));
-      const last = isObject(data.last) ? data.last : {};
-      return { game: "quarry", pack: { ...data, seams, last: { ...toClue(last), topic: text(last.topic) } } };
+      const pack: QuarryPack = { ...data, seams, last: toLast(isObject(data.last) ? data.last : {}) };
+      if ("lasts" in data) pack.lasts = objects(data.lasts).map(toLast);
+      if ("topics" in data) pack.topics = toCount(data.topics);
+      return { game: "quarry", pack };
     }
   }
   throw new Error(ERROR_CODES.PARTY_BAD_PACK);
@@ -111,14 +121,19 @@ export const isCard = (card: unknown): card is string =>
 const REQUIRED = "Fill this in";
 const NEEDS_ONE = "Add at least one";
 const TOO_MANY = "There are too many of these";
+const BAD_COUNT = "Use a whole number, no higher than how many there are";
+
+const isCount = (count: unknown, max: number) =>
+  Number.isInteger(Number(count ?? 0)) && Number(count ?? 0) >= 0 && Number(count ?? 0) <= max;
 
 const hasLetter = (phrase: string) =>
   [...phrase].some((char) => /^[A-Z]$/.test([...char.normalize("NFD")][0].toUpperCase()));
 
 /** Mirrors each engine's Load in backend/party, so a file that saves here is a file the host can load. */
 export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackErrors } = {
-  wheel: ({ puzzles }) => {
+  wheel: ({ puzzles, rounds }) => {
     const errors: PackErrors = {};
+    if (!isCount(rounds, puzzles.length)) errors.rounds = BAD_COUNT;
     if (!puzzles.length) errors.puzzles = NEEDS_ONE;
     puzzles.forEach((puzzle, i) => {
       const phrase = puzzle.phrase.trim().normalize("NFC");
@@ -133,9 +148,7 @@ export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackError
   price: ({ currency, products, rounds, credit }) => {
     const errors: PackErrors = {};
     if (!/^[A-Z]{3}$/.test(currency)) errors.currency = "Use a three letter code such as USD";
-    if (!Number.isInteger(Number(rounds ?? 0)) || Number(rounds ?? 0) < 0 || Number(rounds ?? 0) > products.length) {
-      errors.rounds = "Use a whole number, no higher than the number of items";
-    }
+    if (!isCount(rounds, products.length)) errors.rounds = BAD_COUNT;
     if (bytes(credit ?? "") > MAX_CREDIT_BYTES) errors.credit = "This text is too long";
     if (!products.length) errors.products = NEEDS_ONE;
     products.forEach((product, i) => {
@@ -150,7 +163,7 @@ export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackError
     });
     return errors;
   },
-  quarry: ({ seams, last, topics }) => {
+  quarry: ({ seams, last, lasts, topics }) => {
     const errors: PackErrors = {};
     const checkClue = (clue: Clue, id: string) => {
       if (!clue.question.trim()) errors[`${id}Question`] = REQUIRED;
@@ -158,6 +171,7 @@ export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackError
     };
     if (!seams.length) errors.seams = NEEDS_ONE;
     if (seams.length > MAX_SEAMS && !topics) errors.seams = TOO_MANY;
+    if (!isCount(topics, Math.min(seams.length, MAX_SEAMS))) errors.topics = BAD_COUNT;
     seams.forEach((seam, s) => {
       if (!seam.name.trim()) errors[`seam${s}Name`] = REQUIRED;
       if (!seam.gems.length) errors[`seam${s}Gems`] = NEEDS_ONE;
@@ -165,6 +179,7 @@ export const checkPack: { [G in PartyGameId]: (pack: PackByGame[G]) => PackError
       seam.gems.forEach((gem, g) => checkClue(gem, `seam${s}Gem${g}`));
     });
     checkClue(last, "last");
+    lasts?.forEach((other, i) => checkClue(other, `last${i + 1}`));
     return errors;
   },
 };

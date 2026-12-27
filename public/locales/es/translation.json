@@ -393,6 +393,8 @@
   "Stake {{points}}": "Apostar {{points}}",
   "Take 100 points from {{name}}": "Quitar 100 puntos a {{name}}",
   "The Last Dig": "La Última Excavación",
+  "Each game ends with one of these, picked at random": "Cada partida termina con una de estas, elegida al azar",
+  "Add another ending": "Añadir otro final",
   "The Price is Close": "El Precio Está Cerca",
   "The host is checking the answers": "El anfitrión está revisando las respuestas",
   "The host solved it": "El anfitrión lo resolvió",
@@ -438,6 +440,8 @@
   "Price": "Precio",
   "Puzzle {{number}}": "Acertijo {{number}}",
   "Random items to play": "Cuántos artículos al azar jugar",
+  "Random puzzles to play": "Cuántos acertijos al azar jugar",
+  "Random topics to play": "Cuántos temas al azar jugar",
   "Save to a file": "Guardar en un archivo",
   "Start from the example": "Empezar con el ejemplo",
   "Start over": "Empezar de nuevo",
@@ -450,7 +454,7 @@
   "Topic": "Tema",
   "Topic {{number}}": "Tema {{number}}",
   "Use a three letter code such as USD": "Usa un código de tres letras, como USD",
-  "Use a whole number, no higher than the number of items": "Usa un número entero que no supere la cantidad de artículos",
+  "Use a whole number, no higher than how many there are": "Usa un número entero que no supere la cantidad que hay",
   "Use at least one letter from A to Z": "Usa al menos una letra de la A a la Z",
   "Where the prices come from": "De dónde vienen los precios",
   "Emoji or photo": "Emoji o foto",
@@ -481,6 +485,7 @@
     "party_bad_input": "Esa entrada no es válida.",
     "party_bad_pack": "Ese archivo no tiene el formato de este juego.",
     "party_unknown_game": "Ese juego no existe.",
-    "party_room_full": "Esta sala está llena."
+    "party_room_full": "Esta sala está llena.",
+    "party_server_full": "El servidor está demasiado lleno para esto ahora. Inténtalo más tarde."
   }
 }

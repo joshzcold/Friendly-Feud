@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"math/rand"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ var (
 	errNoRoom     = errors.New("errors.room_not_found")
 	errNoPlayer   = errors.New("errors.player_not_found")
 	errPaused     = errors.New("errors.room_creation_paused")
+	errServerFull = errors.New("errors.party_server_full")
 )
 
 type Actor struct {
@@ -36,6 +38,8 @@ type Actor struct {
 // Engine holds the rules and state of one game. Calls are serialized by the room lock.
 type Engine interface {
 	Load(pack []byte) error
+	// Restart plays the loaded pack from the beginning, with a new draw if the pack asks for one.
+	Restart()
 	Apply(t *Table, who Actor, move string, payload json.RawMessage) error
 	// View must leave out anything the actor should not know yet.
 	View(t *Table, who Actor) any
@@ -43,6 +47,11 @@ type Engine interface {
 	PlayerLeft(t *Table, id string)
 	// PlayerAway is called when a player quits but keeps their seat and score.
 	PlayerAway(t *Table, id string)
+}
+
+// unsavedPoints is an engine whose players can have points that are not in their score yet.
+type unsavedPoints interface {
+	Unsaved(id string) bool
 }
 
 var engines = map[string]func() Engine{
@@ -178,4 +187,14 @@ func decode(payload json.RawMessage, into any) error {
 		return errBadInput
 	}
 	return nil
+}
+
+// draw picks count random items, or keeps all of them in order when count is 0. The list itself stays as it is.
+func draw[T any](list []T, count int) []T {
+	if count == 0 {
+		return list
+	}
+	drawn := slices.Clone(list)
+	rand.Shuffle(len(drawn), func(i, j int) { drawn[i], drawn[j] = drawn[j], drawn[i] })
+	return drawn[:min(count, len(drawn))]
 }

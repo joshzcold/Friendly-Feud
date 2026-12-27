@@ -2,10 +2,12 @@ package party
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func trackURL(data string) string {
@@ -77,5 +79,63 @@ func TestMusicSettings(t *testing.T) {
 	must(t, room.act(host, inbound{Action: "hide_code", Hidden: true}))
 	if !room.codeHidden {
 		t.Fatal("the code is still showing")
+	}
+}
+
+func TestUploadsShareOneLimit(t *testing.T) {
+	server := NewServer(Config{RoomTimeout: time.Hour})
+	server.uploads.max = 3000
+	room, err := server.createRoom("price", "")
+	must(t, err)
+	other, err := server.createRoom("price", "")
+	must(t, err)
+	logo := inbound{Action: "upload_logo", Payload: raw(dataURL(pngOf(2000)))}
+	must(t, room.act(host, logo))
+	must(t, room.act(host, logo))
+	kept := other.logo
+	if err := other.act(host, logo); err != errServerFull || other.logo != kept {
+		t.Fatalf("the limit should count every room, got %v", err)
+	}
+	pack := []byte(`{"products":[{"name":"Lamp","price":20}]}`)
+	must(t, room.act(host, inbound{Action: "load_pack", Payload: pack}))
+	rejects(t, room.act(host, inbound{Action: "load_pack", Payload: []byte(`{"products":[]}`)}))
+	if room.held["pack"] != len(pack) {
+		t.Fatal("a rejected pack should not change what is held")
+	}
+	must(t, room.act(host, inbound{Action: "pick_pack", Pack: "price"}))
+	if server.uploads.used != room.held["logo"] {
+		t.Fatalf("a replaced pack should be given back, %d bytes in use", server.uploads.used)
+	}
+	room.close()
+	if server.uploads.used != 0 {
+		t.Fatalf("a closed room should give everything back, %d bytes in use", server.uploads.used)
+	}
+	must(t, other.act(host, logo))
+}
+
+func TestArrivingUploadsCountTowardsTheLimit(t *testing.T) {
+	q := &quota{max: 1000}
+	small, taken, err := q.readWithin(strings.NewReader("hello"))
+	if string(small) != "hello" || taken != 0 || err != nil {
+		t.Fatal("an ordinary message should be free")
+	}
+	message := strings.NewReader(strings.Repeat("x", maxMessageSize+1001))
+	if _, taken, err := q.readWithin(message); err != errServerFull || taken != 0 || message.Len() != 0 || q.used != 0 {
+		t.Fatalf("a message over the limit should be read to its end and dropped: %v, %d left, %d used", err, message.Len(), q.used)
+	}
+	data, taken, err := q.readWithin(strings.NewReader(strings.Repeat("x", maxMessageSize+1000)))
+	must(t, err)
+	if len(data) != maxMessageSize+1000 || taken != 1000 || q.used != 1000 {
+		t.Fatalf("got %d bytes with %d taken", len(data), taken)
+	}
+}
+
+func TestRoomsAreLimited(t *testing.T) {
+	server := NewServer(Config{RoomTimeout: time.Hour})
+	for i := range maxRooms {
+		server.rooms[fmt.Sprint(i)] = &Room{}
+	}
+	if _, err := server.createRoom("wheel", ""); err != errServerFull {
+		t.Fatalf("got %v", err)
 	}
 }

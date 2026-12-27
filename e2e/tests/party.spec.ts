@@ -4,7 +4,7 @@ async function openRoom(browser: Browser, game: string, names: string[]) {
   const newPage = async () => (await browser.newContext()).newPage();
   const host = await newPage();
   await host.goto("/party");
-  await host.locator(`#host-${game}`).click();
+  await host.locator(`#host-${game}`).click({ timeout: 15000 });
   const room = (await host.locator("#partyRoomCode").innerText()).trim();
 
   const board = await newPage();
@@ -452,8 +452,12 @@ test("the game window can be closed once its room is gone", async ({ browser }) 
   await expect(board.locator("[data-logo=wheel]")).toBeVisible();
   await expect(board.locator("#boardQuit")).toHaveCount(0);
   await host.locator("#partyQuit").click();
+  // The window may be gone before the click reports back.
   const closed = board.waitForEvent("close");
-  await board.locator("#boardQuit").click();
+  await board
+    .locator("#boardQuit")
+    .click()
+    .catch(() => {});
   await closed;
 });
 
@@ -472,4 +476,80 @@ test("party games are marked as beta in the chosen language", async ({ page }) =
   await expect(page.locator("h1 [data-beta]")).toHaveText("Beta");
   await page.locator("#languageInput").selectOption("fr");
   await expect(page.locator("h1 [data-beta]")).toHaveText("Bêta");
+});
+
+test("wheel: a letter that gets lost can be tapped again", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let lose = false;
+  await page.routeWebSocket(/\/api\/party\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (lose && String(message).includes('"letter"')) lose = false;
+      else server.send(message);
+    });
+  });
+  await page.goto("/party");
+  await page.locator("#host-wheel").click({ timeout: 15000 });
+  await page.locator("#partyStart").click();
+  await expect(async () => {
+    if (await page.locator("#wheelSpin").isVisible()) await page.locator("#wheelSpin").click();
+    await expect(page.locator("#letterT")).toBeEnabled({ timeout: 6000 });
+  }).toPass({ timeout: 40000 });
+  lose = true;
+  await page.locator("#letterT").click();
+  await expect(page.locator("#letterT")).toBeDisabled();
+  await expect(page.locator("#letterT")).toBeEnabled();
+  await page.locator("#letterT").click();
+  await expect(page.locator("#wheelUsed")).toContainText("T");
+});
+
+test("the game window says so when its room is lost", async ({ page }) => {
+  let watching = 0;
+  let drop = () => {};
+  await page.routeWebSocket(/\/api\/party\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    drop = () => ws.close();
+    ws.onMessage((message) => {
+      const data = JSON.parse(String(message));
+      if (data.action === "watch_room" && watching++) data.room = "0000";
+      server.send(JSON.stringify(data));
+    });
+  });
+  const host = await (await page.context().browser()!.newContext()).newPage();
+  await host.goto("/party");
+  await host.locator("#host-quarry").click({ timeout: 15000 });
+  const room = (await host.locator("#partyRoomCode").innerText()).trim();
+  await page.goto(`/party/board?room=${room}`);
+  await expect(page.getByText(room)).toBeVisible();
+  watching = 1;
+  drop();
+  await expect(page.locator("#boardQuit")).toBeVisible();
+  await host.context().close();
+});
+
+test("the game window follows the host's theme without changing the browser's own", async ({ browser }) => {
+  const { host } = await openRoom(browser, "wheel", []);
+  const opening = host.context().waitForEvent("page");
+  await host.locator("#partyOpenBoard").click();
+  const board = await opening;
+  await expect(board.locator("[data-logo=wheel]")).toBeVisible();
+  const room = (await host.locator("#partyRoomCode").innerText()).trim();
+  const picker = host.locator("#themeSwitcherInput");
+  await board.evaluate(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "theme") document.title = "theme written";
+      store.call(this, key, value);
+    };
+  });
+  for (const theme of ["darkTheme", "slate", "educational"]) await picker.selectOption(theme);
+  await expect(board.locator("main")).toHaveClass(/educational/);
+  await expect(board.locator("html")).toHaveClass(/educational/);
+  await expect(picker).toHaveValue("educational");
+  expect(await board.title()).not.toBe("theme written");
+
+  const elsewhere = await (await browser.newContext()).newPage();
+  await elsewhere.goto(`/party/board?room=${room}`);
+  await expect(elsewhere.locator("html")).toHaveClass(/educational/);
+  expect(await elsewhere.evaluate(() => localStorage.getItem("theme"))).toBeNull();
 });

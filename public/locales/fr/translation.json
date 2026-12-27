@@ -393,6 +393,8 @@
   "Stake {{points}}": "Miser {{points}}",
   "Take 100 points from {{name}}": "Retirer 100 points à {{name}}",
   "The Last Dig": "La Dernière Fouille",
+  "Each game ends with one of these, picked at random": "Chaque partie se termine par l'une d'elles, tirée au hasard",
+  "Add another ending": "Ajouter une autre fin",
   "The Price is Close": "Le Prix est Proche",
   "The host is checking the answers": "L'animateur vérifie les réponses",
   "The host solved it": "L'animateur a résolu l'énigme",
@@ -438,6 +440,8 @@
   "Price": "Prix",
   "Puzzle {{number}}": "Énigme {{number}}",
   "Random items to play": "Nombre d'articles tirés au hasard",
+  "Random puzzles to play": "Nombre d'énigmes tirées au hasard",
+  "Random topics to play": "Nombre de thèmes tirés au hasard",
   "Save to a file": "Enregistrer dans un fichier",
   "Start from the example": "Partir de l'exemple",
   "Start over": "Recommencer",
@@ -450,7 +454,7 @@
   "Topic": "Thème",
   "Topic {{number}}": "Thème {{number}}",
   "Use a three letter code such as USD": "Utilisez un code à trois lettres, comme USD",
-  "Use a whole number, no higher than the number of items": "Utilisez un nombre entier ne dépassant pas le nombre d'articles",
+  "Use a whole number, no higher than how many there are": "Utilisez un nombre entier, sans dépasser le nombre disponible",
   "Use at least one letter from A to Z": "Utilisez au moins une lettre de A à Z",
   "Where the prices come from": "D'où viennent les prix",
   "Emoji or photo": "Emoji ou photo",
@@ -481,6 +485,7 @@
     "party_bad_input": "Cette saisie n'a pas été acceptée.",
     "party_bad_pack": "Ce fichier ne correspond pas au format de ce jeu.",
     "party_unknown_game": "Ce jeu n'existe pas.",
-    "party_room_full": "Cette salle est complète."
+    "party_room_full": "Cette salle est complète.",
+    "party_server_full": "Le serveur est trop plein pour cela en ce moment. Réessayez plus tard."
   }
 }

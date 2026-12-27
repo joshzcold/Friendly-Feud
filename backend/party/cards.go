@@ -32,6 +32,7 @@ const (
 	minRandomCents   = 200
 	maxRandomTries   = 12 // cards looked up for each one wanted, as many have no price
 	cardTTL          = 12 * time.Hour
+	cardRetry        = 5 * time.Minute // how long an old result is used before trying to refresh it again
 	userAgent        = "party-price-game/1.0"
 )
 
@@ -201,6 +202,7 @@ func loadMagic(packed []byte) (*cardList, error) {
 }
 
 // memo keeps recent results and makes callers that want the same thing share one request.
+// When a result is too old and cannot be fetched again, the old one stays in use.
 type memo[T any] struct {
 	mu    sync.Mutex
 	max   int
@@ -219,6 +221,7 @@ func newMemo[T any](max int) *memo[T] { return &memo[T]{max: max, items: map[str
 func (m *memo[T]) get(key string, load func() (T, error)) (T, error) {
 	m.mu.Lock()
 	item := m.items[key]
+	last := item
 	if item != nil && time.Since(item.at) < cardTTL {
 		m.mu.Unlock()
 		<-item.done
@@ -238,6 +241,14 @@ func (m *memo[T]) get(key string, load func() (T, error)) (T, error) {
 	m.mu.Unlock()
 
 	item.value, item.err = load()
+	if item.err != nil && last != nil {
+		if <-last.done; last.err == nil {
+			item.value, item.err = last.value, nil
+			m.mu.Lock()
+			item.at = time.Now().Add(cardRetry - cardTTL)
+			m.mu.Unlock()
+		}
+	}
 	close(item.done)
 	if item.err != nil {
 		m.mu.Lock()

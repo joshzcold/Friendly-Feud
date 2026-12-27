@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const tinyPNG = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
@@ -201,6 +202,26 @@ func TestPriceKnowsWhichCardsAreInPlay(t *testing.T) {
 		must(t, p.Load([]byte(pack)))
 		if p.cards != want {
 			t.Errorf("%s: got %q", pack, p.cards)
+		}
+	}
+}
+
+func TestOldCardsOutliveAnOutage(t *testing.T) {
+	store, images := fakeCards(t)
+	_, err := store.image("pokemon:base1-4")
+	must(t, err)
+	store.tcgdex, store.tcgdexImages = "http://127.0.0.1:1", "http://127.0.0.1:1/"
+	for _, item := range store.lists.items {
+		item.at = item.at.Add(-2 * cardTTL)
+	}
+	picture, err := store.image("pokemon:base1-4")
+	must(t, err)
+	if string(picture.data) != tinyPNG || images.Load() != 1 {
+		t.Fatal("the picture in memory should be used")
+	}
+	for _, item := range store.lists.items {
+		if left := cardTTL - time.Since(item.at); left <= 0 || left > cardRetry {
+			t.Fatalf("the list should be refreshed again soon, not in %v", left)
 		}
 	}
 }

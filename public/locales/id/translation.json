@@ -393,6 +393,8 @@
   "Stake {{points}}": "Pertaruhkan {{points}}",
   "Take 100 points from {{name}}": "Ambil 100 poin dari {{name}}",
   "The Last Dig": "Galian Terakhir",
+  "Each game ends with one of these, picked at random": "Setiap permainan berakhir dengan salah satu dari ini, dipilih acak",
+  "Add another ending": "Tambah akhir lain",
   "The Price is Close": "Harganya Hampir Tepat",
   "The host is checking the answers": "Tuan rumah sedang memeriksa jawaban",
   "The host solved it": "Tuan rumah berhasil memecahkannya",
@@ -438,6 +440,8 @@
   "Price": "Harga",
   "Puzzle {{number}}": "Teka-teki {{number}}",
   "Random items to play": "Jumlah barang acak",
+  "Random puzzles to play": "Jumlah teka-teki acak",
+  "Random topics to play": "Jumlah topik acak",
   "Save to a file": "Simpan ke file",
   "Start from the example": "Mulai dari contoh",
   "Start over": "Mulai dari awal",
@@ -450,7 +454,7 @@
   "Topic": "Topik",
   "Topic {{number}}": "Topik {{number}}",
   "Use a three letter code such as USD": "Gunakan kode tiga huruf seperti USD",
-  "Use a whole number, no higher than the number of items": "Gunakan bilangan bulat yang tidak melebihi jumlah barang",
+  "Use a whole number, no higher than how many there are": "Gunakan bilangan bulat, tidak lebih dari jumlah yang ada",
   "Use at least one letter from A to Z": "Gunakan setidaknya satu huruf dari A sampai Z",
   "Where the prices come from": "Dari mana harga berasal",
   "Emoji or photo": "Emoji atau foto",
@@ -481,6 +485,7 @@
     "party_bad_input": "Masukan itu tidak diterima.",
     "party_bad_pack": "File itu tidak sesuai dengan format game ini.",
     "party_unknown_game": "Game itu tidak ada.",
-    "party_room_full": "Room ini penuh."
+    "party_room_full": "Room ini penuh.",
+    "party_server_full": "Server terlalu penuh untuk ini sekarang. Coba lagi nanti."
   }
 }

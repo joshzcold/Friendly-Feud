@@ -41,7 +41,7 @@ func decodeTrack(url string) (picture, error) {
 }
 
 // swapMedia stores an upload under a new id and drops the one it replaces. An empty upload only drops.
-func (r *Room) swapMedia(id *string, payload json.RawMessage, decode func(string) (picture, error)) error {
+func (r *Room) swapMedia(kind string, id *string, payload json.RawMessage, decode func(string) (picture, error)) error {
 	var url string
 	if err := json.Unmarshal(payload, &url); err != nil {
 		return errBadInput
@@ -52,11 +52,16 @@ func (r *Room) swapMedia(id *string, payload json.RawMessage, decode func(string
 		if err != nil {
 			return errBadInput
 		}
+		if err := r.hold(kind, len(media.data)); err != nil {
+			return err
+		}
 		next = secret()[:16]
 		if r.media == nil {
 			r.media = map[string]picture{}
 		}
 		r.media[next] = media
+	} else {
+		r.hold(kind, 0)
 	}
 	delete(r.media, *id)
 	*id = next

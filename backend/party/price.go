@@ -3,7 +3,6 @@ package party
 import (
 	"encoding/json"
 	"math"
-	"math/rand"
 	"sort"
 	"strings"
 )
@@ -53,6 +52,7 @@ type price struct {
 	finished map[int][]priceResult // results by item, so going back shows them instead of paying out twice
 	// hideFromHost lets the host guess along, so it outlives a change of pack.
 	hideFromHost bool
+	restart      func()
 }
 
 func cardKind(products []product) string {
@@ -116,15 +116,15 @@ func (p *price) Load(pack []byte) error {
 		pictures[item.Image] = pic
 	}
 	cards := cardKind(data.Products)
-	if data.Rounds > 0 {
-		rand.Shuffle(len(data.Products), func(i, j int) {
-			data.Products[i], data.Products[j] = data.Products[j], data.Products[i]
-		})
-		data.Products = data.Products[:data.Rounds]
+	p.restart = func() {
+		restart := p.restart
+		*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: draw(data.Products, data.Rounds), pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}, finished: map[int][]priceResult{}, restart: restart}
 	}
-	*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: data.Products, pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}, finished: map[int][]priceResult{}}
+	p.restart()
 	return nil
 }
+
+func (p *price) Restart() { p.restart() }
 
 func (p *price) Picture(id string) (picture, bool) {
 	pic, ok := p.pictures[id]

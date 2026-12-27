@@ -2,7 +2,7 @@ import ControlButton from "@/components/Admin/ControlButton";
 import { inputClass, secretClass } from "@/lib/party/styles";
 import { SPIN_MS, useHold } from "@/lib/party/useMoment";
 import { GameViewProps, WheelView } from "@/types/party";
-import { CSSProperties, FormEvent, useState } from "react";
+import { CSSProperties, FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import BoardFrame, { Ending, Podium } from "./fx/BoardFrame";
 import { BoardTop } from "./Monitor";
@@ -12,6 +12,7 @@ import PowerMeter from "./PowerMeter";
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const VOWELS = "AEIOU";
 const BULBS = 24;
+const RETRY_MS = 2000;
 
 /** Holds back the outcome of a spin until the wheel has stopped turning on screen. */
 function useSpin(view: WheelView) {
@@ -205,6 +206,12 @@ export function WheelControls({ view, role, you, move }: GameViewProps<WheelView
   const { shown, spinning } = useSpin(view);
   const [solution, setSolution] = useState("");
   const [tapped, setTapped] = useState(-1);
+  useEffect(() => {
+    if (tapped < 0) return;
+    // A letter that got through has replaced the keys by now, so this only frees them if it was lost.
+    const timer = setTimeout(() => setTapped(-1), RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [tapped]);
   const host = role === "host";
   const playing = shown.phase === "spin" || shown.phase === "guess";
   const canAct = playing && !spinning && (host || shown.turn === you);

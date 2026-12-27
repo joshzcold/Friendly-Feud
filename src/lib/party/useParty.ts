@@ -90,8 +90,8 @@ export function useParty() {
         setState(null);
       } else if (data.action === "error") {
         toast.error(translate.current(data.code));
-        if (LOST_ROOM_CODES.includes(data.code) && message.action === "get_back_in") {
-          forgetSession(message.token);
+        if (LOST_ROOM_CODES.includes(data.code) && ["get_back_in", "watch_room"].includes(message.action)) {
+          if (message.token) forgetSession(message.token);
           setPreviousRoom(lastRoom());
           rejoin.current = null;
           setState(null);

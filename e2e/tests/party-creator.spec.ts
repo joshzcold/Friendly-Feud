@@ -123,13 +123,16 @@ for (const game of ["wheel", "price", "quarry"]) {
   test(`creator: the ${game} example opens and saves unchanged`, async ({ page }) => {
     await page.goto(`/party/create?game=${game}`);
     const example = await (await page.request.get(`/api/party/packs/${game}`)).json();
-    await page.locator("#creatorExample").click();
     const [field, value] = {
       wheel: ["#puzzle1Phrase", example.puzzles?.[1].phrase],
       price: ["#product1Name", example.products?.[1].name],
       quarry: ["#seam1Name", example.seams?.[1].name],
     }[game]!;
-    await expect(page.locator(field)).toHaveValue(value);
+    // A click before the page is ready does nothing, so it is repeated.
+    await expect(async () => {
+      await page.locator("#creatorExample").click();
+      await expect(page.locator(field)).toHaveValue(value, { timeout: 2000 });
+    }).toPass();
     const { pack } = await save(page);
     expect(pack).toEqual(example);
   });
@@ -187,4 +190,35 @@ test("creator: an item can have a photo instead of an emoji", async ({ page }) =
   await page.locator("#partyRound").selectOption("3");
   await expect(board.getByText("🧦")).toBeVisible();
   await expect(photo).toHaveCount(0);
+});
+
+test("creator: the random picks and extra endings of the examples can be changed", async ({ page }) => {
+  await page.goto("/party/create?game=quarry");
+  await expect(async () => {
+    await page.locator("#creatorExample").click();
+    await expect(page.locator("#topics")).toHaveValue("5", { timeout: 2000 });
+  }).toPass();
+  await page.locator("#topics").fill("");
+  await page.locator("#lastQuestion").fill("My own ending?");
+  while (await page.locator("#last1Remove").count()) await page.locator("#last1Remove").click();
+  await expect(page.locator("#lastRemove")).toHaveCount(0);
+  await page.locator("#addLast").click();
+  await page.locator("#creatorSave").click();
+  await expect(page.locator("#last1QuestionError")).toBeVisible();
+  await page.locator("#last1Remove").click();
+  for (let i = (await page.locator("[id^=seam][id$=Name]").count()) - 1; i > 1; i--) {
+    await page.locator(`#seam${i}Remove`).click();
+  }
+  const { pack } = await save(page);
+  expect(pack).toMatchObject({ topics: 0, last: { question: "My own ending?" }, lasts: [] });
+  expect(pack.seams).toHaveLength(2);
+
+  await page.locator("#create-wheel").click();
+  await page.locator("#creatorExample").click();
+  await expect(page.locator("#rounds")).toHaveValue("6");
+  await page.locator("#rounds").fill("999");
+  await page.locator("#creatorSave").click();
+  await expect(page.locator("#roundsError")).toBeVisible();
+  await page.locator("#rounds").fill("2");
+  expect((await save(page)).pack.rounds).toBe(2);
 });

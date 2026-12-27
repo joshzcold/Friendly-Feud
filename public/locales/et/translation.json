@@ -393,6 +393,8 @@
   "Stake {{points}}": "Panusta {{points}}",
   "Take 100 points from {{name}}": "Võta mängijalt {{name}} 100 punkti",
   "The Last Dig": "Viimane Kaeve",
+  "Each game ends with one of these, picked at random": "Iga mäng lõpeb ühega neist, mis valitakse juhuslikult",
+  "Add another ending": "Lisa veel üks lõpp",
   "The Price is Close": "Hind On Lähedal",
   "The host is checking the answers": "Mängujuht kontrollib vastuseid",
   "The host solved it": "Mängujuht lahendas selle",
@@ -438,6 +440,8 @@
   "Price": "Hind",
   "Puzzle {{number}}": "Mõistatus {{number}}",
   "Random items to play": "Mitu juhuslikku eset mängida",
+  "Random puzzles to play": "Mitu juhuslikku mõistatust mängida",
+  "Random topics to play": "Mitu juhuslikku teemat mängida",
   "Save to a file": "Salvesta faili",
   "Start from the example": "Alusta näidisest",
   "Start over": "Alusta otsast",
@@ -450,7 +454,7 @@
   "Topic": "Teema",
   "Topic {{number}}": "Teema {{number}}",
   "Use a three letter code such as USD": "Kasuta kolmetähelist koodi, näiteks USD",
-  "Use a whole number, no higher than the number of items": "Kasuta täisarvu, mis ei ületa esemete arvu",
+  "Use a whole number, no higher than how many there are": "Kasuta täisarvu, mis pole suurem kui nende arv",
   "Use at least one letter from A to Z": "Kasuta vähemalt üht tähte A-st Z-ni",
   "Where the prices come from": "Kust hinnad pärinevad",
   "Emoji or photo": "Emoji või foto",
@@ -481,6 +485,7 @@
     "party_bad_input": "Seda sisestust ei võetud vastu.",
     "party_bad_pack": "See fail ei vasta selle mängu vormingule.",
     "party_unknown_game": "Sellist mängu pole olemas.",
-    "party_room_full": "See tuba on täis."
+    "party_room_full": "See tuba on täis.",
+    "party_server_full": "Server on selleks praegu liiga täis. Proovi hiljem uuesti."
   }
 }

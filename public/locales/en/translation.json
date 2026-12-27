@@ -393,6 +393,8 @@
   "Stake {{points}}": "Stake {{points}}",
   "Take 100 points from {{name}}": "Take 100 points from {{name}}",
   "The Last Dig": "The Last Dig",
+  "Each game ends with one of these, picked at random": "Each game ends with one of these, picked at random",
+  "Add another ending": "Add another ending",
   "The Price is Close": "The Price is Close",
   "The host is checking the answers": "The host is checking the answers",
   "The host solved it": "The host solved it",
@@ -438,6 +440,8 @@
   "Price": "Price",
   "Puzzle {{number}}": "Puzzle {{number}}",
   "Random items to play": "Random items to play",
+  "Random puzzles to play": "Random puzzles to play",
+  "Random topics to play": "Random topics to play",
   "Save to a file": "Save to a file",
   "Start from the example": "Start from the example",
   "Start over": "Start over",
@@ -450,7 +454,7 @@
   "Topic": "Topic",
   "Topic {{number}}": "Topic {{number}}",
   "Use a three letter code such as USD": "Use a three letter code such as USD",
-  "Use a whole number, no higher than the number of items": "Use a whole number, no higher than the number of items",
+  "Use a whole number, no higher than how many there are": "Use a whole number, no higher than how many there are",
   "Use at least one letter from A to Z": "Use at least one letter from A to Z",
   "Where the prices come from": "Where the prices come from",
   "Emoji or photo": "Emoji or photo",
@@ -481,6 +485,7 @@
     "party_bad_input": "That entry was not accepted.",
     "party_bad_pack": "That file does not match this game's format.",
     "party_unknown_game": "That game does not exist.",
-    "party_room_full": "This room is full."
+    "party_room_full": "This room is full.",
+    "party_server_full": "The server is too full for this right now. Try again later."
   }
 }

@@ -47,8 +47,12 @@ type wheel struct {
 	winner  string
 	event   string
 	letter  string         // the last one guessed
-	solved  map[int]string // winners of finished puzzles, so going back shows them instead of paying out twice
+	ended   map[int]ending // finished puzzles, so going back shows them instead of paying out twice
+	restart func()
 }
+
+// ending is how a puzzle finished. Both are empty when the host revealed the phrase.
+type ending struct{ winner, event string }
 
 // foldLetter maps a letter to its unaccented capital, or returns 0 for anything that is not A to Z.
 func foldLetter(r rune) rune {
@@ -91,15 +95,15 @@ func (w *wheel) Load(pack []byte) error {
 			return errBadPack
 		}
 	}
-	if data.Rounds > 0 {
-		rand.Shuffle(len(data.Puzzles), func(i, j int) {
-			data.Puzzles[i], data.Puzzles[j] = data.Puzzles[j], data.Puzzles[i]
-		})
-		data.Puzzles = data.Puzzles[:min(data.Rounds, len(data.Puzzles))]
+	w.restart = func() {
+		restart := w.restart
+		*w = wheel{puzzles: draw(data.Puzzles, data.Rounds), index: -1, phase: "ready", power: randomPower, bank: map[string]int{}, used: map[rune]bool{}, ended: map[int]ending{}, restart: restart}
 	}
-	*w = wheel{puzzles: data.Puzzles, index: -1, phase: "ready", power: randomPower, bank: map[string]int{}, used: map[rune]bool{}, solved: map[int]string{}}
+	w.restart()
 	return nil
 }
+
+func (w *wheel) Restart() { w.restart() }
 
 func (w *wheel) next(t *Table) error {
 	if w.index+1 >= len(w.puzzles) {
@@ -115,8 +119,8 @@ func (w *wheel) goTo(t *Table, round int) {
 	w.index, w.phase, w.turn = round, "ready", ""
 	w.winner, w.event, w.double, w.letter = "", "", false, ""
 	w.bank, w.used = map[string]int{}, map[rune]bool{}
-	if winner, ok := w.solved[round]; ok {
-		w.phase, w.winner, w.event = "solved", winner, "solved"
+	if end, ok := w.ended[round]; ok {
+		w.phase, w.winner, w.event = "solved", end.winner, end.event
 	} else if round != titleRound {
 		w.turn = t.nextPlayer(w.opener)
 		w.opener, w.phase = w.turn, "spin"
@@ -131,7 +135,7 @@ func (w *wheel) pass(t *Table) {
 func (w *wheel) solve(t *Table) {
 	t.addScore(w.turn, w.bank[w.turn]+wheelSolveBonus)
 	w.winner, w.phase, w.event = w.turn, "solved", "solved"
-	w.solved[w.index] = w.turn
+	w.ended[w.index] = ending{w.winner, w.event}
 	t.cue("win")
 }
 
@@ -229,6 +233,7 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 				return errNotAllowed
 			}
 			w.phase, w.event, w.turn = "solved", "", ""
+			w.ended[w.index] = ending{}
 			return nil
 		}
 	}
@@ -306,6 +311,9 @@ func (w *wheel) PlayerJoined(_ *Table, id string) {
 		w.turn, w.opener = id, id
 	}
 }
+
+// Unsaved reports whether a player has points that only count once they solve the puzzle.
+func (w *wheel) Unsaved(id string) bool { return w.bank[id] > 0 }
 
 func (w *wheel) PlayerLeft(t *Table, id string) {
 	delete(w.bank, id)

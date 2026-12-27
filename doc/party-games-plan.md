@@ -34,6 +34,8 @@ stand out. Use the theme colors from `tailwind.config.js` so every theme keeps w
   until the room closes or another pack is loaded.
 - `/api/party/media/{room}/{id}` serves the host's own logo (the photo rules above) and music (MP3, up to 8 MB). Both are
   kept in memory with the room, along with the other game window settings: hidden room code, music volume and play state.
+- Anyone can host a room, so the uploads of all rooms together may use up to 512 MB, and there can be 2000 rooms. Both
+  limits are in `quota.go`.
 - The server owns all game state. Clients send moves, and the server decides the outcome.
 - `src/lib/party/useMoment.ts` turns the server's cues into moments that the mascots, particles and sounds react to. It
   holds back the outcome of a spin or a reveal until its animation has finished, and `src/components/party/fx/` draws it.
@@ -57,7 +59,7 @@ is a closing question where everyone stakes points in secret.
 The host can take back a judgement or release the buzzer.
 
 The built-in packs hold more than one game needs. `rounds` (wheel and price) and `topics` (quarry) in a pack say how
-many to draw at random, and leaving them out plays everything in order. "Play again" reloads the same pack and sets the
+many to draw at random, and leaving them out plays everything in order. "Play again" draws from the same pack again and sets the
 scores to 0. Players who quit with points keep their seat, so they can come back to it.
 
 ## Product data for The Price is Close

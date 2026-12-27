@@ -14,6 +14,7 @@ import RoomLogo from "@/components/party/RoomLogo";
 import Scoreboard from "@/components/party/Scoreboard";
 import ScaleToFit from "@/components/ScaleToFit";
 import StrikeOverlay from "@/components/StrikeOverlay";
+import { useForcedTheme } from "@/components/ThemeProvider";
 import RoomCode from "@/components/Title/RoomCode";
 import { playMoment } from "@/lib/party/sounds";
 import { neutralButtonClass } from "@/lib/party/styles";
@@ -70,7 +71,9 @@ export default function PartyBoardPage() {
   const { query } = useRouter();
   const { state, connected, enter } = useParty();
   const room = typeof query.room === "string" ? query.room : "";
-  const { theme, setTheme } = useTheme();
+  const { theme: ownTheme } = useTheme();
+  const theme = state?.theme || ownTheme;
+  useForcedTheme(state?.theme);
   const [strike, setStrike] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const settled = useSettled(state);
@@ -82,11 +85,6 @@ export default function PartyBoardPage() {
   useEffect(() => {
     if (room) enter({ action: "watch_room", room });
   }, [room, enter]);
-
-  const hostTheme = state?.theme;
-  useEffect(() => {
-    if (hostTheme) setTheme(hostTheme);
-  }, [hostTheme, setTheme]);
 
   const { id, name } = moment;
   const rolling = state?.game === "price" ? rollMs(state.view.cents ?? 0) : 0;

@@ -797,3 +797,54 @@ func TestOnlyTheHostHidesTheCharacters(t *testing.T) {
 		t.Fatal("the mascot should be hidden on its own")
 	}
 }
+
+func TestWheelRevealedPuzzlesStayRevealed(t *testing.T) {
+	table := seats("a")
+	w := newWheel(t, table)
+	must(t, w.Apply(table, host, "reveal", nil))
+	must(t, w.Apply(table, host, "next", nil))
+	must(t, w.Apply(table, host, "goto", raw(map[string]int{"round": 0})))
+	if w.phase != "solved" || w.winner != "" || w.event != "" {
+		t.Fatalf("everyone has seen this phrase, got %s by %q (%s)", w.phase, w.winner, w.event)
+	}
+	rejects(t, w.Apply(table, player("a"), "solve", raw(map[string]string{"text": "cafe bee"})))
+}
+
+func TestQuittingKeepsUnsolvedWheelPoints(t *testing.T) {
+	table := seats("a", "b")
+	w := newWheel(t, table)
+	room := &Room{game: "wheel", engine: w, table: *table}
+	w.bank["a"] = 2000
+	room.leave("a")
+	room.leave("b")
+	if len(room.table.Players) != 1 || w.bank["a"] != 2000 {
+		t.Fatal("points in the bank should keep the seat")
+	}
+}
+
+func TestPlayingAgainDrawsFromTheWholePack(t *testing.T) {
+	for game, pack := range map[string]string{
+		"wheel":  `{"rounds":1,"puzzles":[{"phrase":"one"},{"phrase":"two"}]}`,
+		"price":  `{"rounds":1,"products":[{"name":"one","price":1},{"name":"two","price":2}]}`,
+		"quarry": `{"topics":1,"seams":[{"name":"one","gems":[{"question":"q","answer":"a"}]},{"name":"two","gems":[{"question":"q","answer":"a"}]}],"last":{"question":"q","answer":"a"}}`,
+	} {
+		engine, err := newEngine(game)
+		must(t, err)
+		must(t, engine.Load([]byte(pack)))
+		seen := map[string]bool{}
+		for range 60 {
+			engine.Restart()
+			switch e := engine.(type) {
+			case *wheel:
+				seen[e.puzzles[0].Phrase] = len(e.puzzles) == 1
+			case *price:
+				seen[e.products[0].Name] = len(e.products) == 1
+			case *quarry:
+				seen[e.seams[0].Name] = len(e.seams) == 1
+			}
+		}
+		if !seen["one"] || !seen["two"] {
+			t.Fatalf("%s: got %v", game, seen)
+		}
+	}
+}
