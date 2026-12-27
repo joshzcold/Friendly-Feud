@@ -9,8 +9,9 @@
 6. [End-to-End Testing](#end-to-end-testing)
 7. [Frontend Overview](#frontend-overview)
 8. [Backend Overview](#backend-overview)
-9. [Troubleshooting](#troubleshooting)
-10. [Contributing Guidelines](#contributing-guidelines)
+9. [Party Games](#party-games)
+10. [Troubleshooting](#troubleshooting)
+11. [Contributing Guidelines](#contributing-guidelines)
 
 ## Project Structure
 ```plaintext
@@ -270,6 +271,28 @@ defer m.mu.RUnlock()
 
 This lock prevents race conditions when accessing memory in asynchronous goroutines.
 
+
+## Party Games
+
+`backend/party` runs the games at `/party` and is separate from the Feud code in `backend/api`.
+
+- `server.go` handles rooms, roles, reconnects and the `/api/party/ws` websocket.
+- `engine.go` defines the `Engine` interface and the list of games.
+- `wheel.go`, `price.go` and `quarry.go` hold the rules of each game.
+- `packs/*.json` is the built-in content, compiled into the binary. `<game>.json` is the default and `<game>-<name>.json` is an extra pack.
+- A price pack can set `rounds` to play that many random products, and `credit` to show where its prices come from.
+- `scripts/update_card_packs.py` refreshes the prices in the Magic and Pokémon packs and the Magic search index.
+- `cards.go` looks up trading cards. A product's `card`, such as `magic:195297`, decides its picture, and only known cards are fetched.
+- `PARTY_LIVE_CARDS=1 go test ./party -run LiveCards -v` checks every card picture against the real sites.
+
+To add a game:
+
+1. Implement `Engine`, add it to `engines` and add a pack with the same name.
+2. Leave anything secret out of `View` for players and boards, and add a test that checks it.
+3. Add its types to `src/types/party.ts`, its entry to `src/lib/party/games.ts`, and its board and controls to `GameStage.tsx`.
+4. Give it original rules, names, artwork and content.
+
+Party rooms live in memory whatever `GAME_STORE` is set to, so a restart closes them.
 
 ## Troubleshooting
 

@@ -3,9 +3,9 @@ import { useTheme } from "next-themes";
 import { Toaster } from "sonner";
 
 function ToasterWithTheme({ ...props }) {
-  const { theme } = useTheme();
+  const { theme, forcedTheme } = useTheme();
 
-  const sonnerTheme = getThemeMode(theme);
+  const sonnerTheme = getThemeMode(forcedTheme ?? theme);
 
   return <Toaster theme={sonnerTheme} richColors {...props} />;
 }

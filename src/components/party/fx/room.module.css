@@ -1,0 +1,115 @@
+main.inside {
+  isolation: isolate;
+  color: white;
+}
+.room {
+  position: fixed;
+  z-index: -1;
+  overflow: hidden;
+  inset: 0;
+}
+.fill {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+
+.lobby {
+  background: radial-gradient(
+    ellipse 90% 80% at 50% 18%,
+    theme("colors.primary.900"),
+    color-mix(in srgb, theme("colors.primary.900") 45%, black)
+  );
+}
+
+/* A velvet curtain above a wooden stage. */
+.wheel {
+  --fold: clamp(3rem, 6.5vw, 8rem);
+  background:
+    radial-gradient(ellipse 70% 75% at 50% 40%, rgb(255 255 255 / 0.14), transparent),
+    repeating-linear-gradient(
+      to right,
+      color-mix(in srgb, theme("colors.failure.900") 60%, black) 0,
+      theme("colors.failure.700") calc(var(--fold) * 0.45),
+      theme("colors.failure.900") calc(var(--fold) * 0.8),
+      color-mix(in srgb, theme("colors.failure.900") 60%, black) var(--fold)
+    );
+}
+.wheel::after {
+  position: absolute;
+  height: 17%;
+  border-top: 0.6vh solid theme("colors.warning.500");
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.45), transparent 45%),
+    repeating-linear-gradient(to right, transparent 0 calc(11vw - 3px), rgb(0 0 0 / 0.35) calc(11vw - 3px) 11vw),
+    color-mix(in srgb, theme("colors.warning.900") 85%, black);
+  content: "";
+  inset: auto 0 0;
+}
+
+/* The street outside the shop, in the light of a lamp. */
+.shop {
+  background: color-mix(in srgb, theme("colors.warning.900") 30%, black);
+}
+.brick {
+  fill: color-mix(in srgb, theme("colors.failure.900") 45%, theme("colors.warning.900"));
+}
+.oddBrick {
+  fill: color-mix(in srgb, theme("colors.warning.900") 80%, black);
+}
+.shop::before {
+  position: absolute;
+  z-index: 1;
+  background: radial-gradient(ellipse 75% 80% at 50% 35%, transparent 30%, rgb(0 0 0 / 0.5));
+  content: "";
+  inset: 0;
+}
+.shop::after {
+  position: absolute;
+  z-index: 1;
+  height: 14%;
+  border-top: 1.2vh solid #a8a29e;
+  background: repeating-linear-gradient(to right, transparent 0 calc(16vw - 4px), #292524 calc(16vw - 4px) 16vw) #57534e;
+  content: "";
+  inset: auto 0 0;
+}
+
+/* A felt table marked out for cards. */
+.cards {
+  background: radial-gradient(
+    ellipse 80% 85% at 50% 45%,
+    theme("colors.success.700"),
+    color-mix(in srgb, theme("colors.success.900") 75%, black)
+  );
+}
+.cardSpot {
+  fill: rgb(0 0 0 / 0.08);
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: 3;
+}
+.cardMark {
+  fill: rgb(255 255 255 / 0.1);
+}
+
+/* An open pit at dusk. */
+.quarry {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, theme("colors.primary.900") 70%, black),
+    theme("colors.primary.700") 38%,
+    theme("colors.warning.500") 66%
+  );
+}
+.ridge {
+  fill: color-mix(in srgb, theme("colors.warning.900") 55%, theme("colors.primary.700"));
+}
+.farTerrace {
+  fill: color-mix(in srgb, theme("colors.warning.900") 82%, theme("colors.primary.900"));
+}
+.nearTerrace {
+  fill: color-mix(in srgb, theme("colors.warning.900") 68%, black);
+}
+.ground {
+  fill: color-mix(in srgb, theme("colors.warning.900") 45%, black);
+}

@@ -25,6 +25,7 @@ Features:
 - game window screen can go back in history
 - Changeable team names
 - Hostable/Joinable Rooms with generated room codes
+- Party games at `/party`: Wheel of Competition, The Price is Close and Quiz Quarry (prototypes)
 - Localization support
   - English
   - Español
@@ -121,6 +122,13 @@ For Example Español `games/es/my_spanish_game.json`
 
 For default games I would prefer that they follow a theme.
 Like a holiday or topic like tech or media
+
+### Party Games
+
+The games at `/party` share one room engine in `backend/party`. See the [plan](./doc/party-games-plan.md) and the
+[development guide](./doc/development.md#party-games).
+
+Hosts can download each game's example content from the host screen, edit the JSON and load it back.
 
 ## Scripts
 

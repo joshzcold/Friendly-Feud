@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/joshzcold/Cold-Friendly-Feud/api"
+	"github.com/joshzcold/Cold-Friendly-Feud/party"
 )
 
 var cfg = struct {
@@ -89,6 +91,12 @@ func main() {
 		roomCode := httpRequest.PathValue("roomCode")
 		api.FetchTitleMusic(httpWriter, roomCode)
 	})
+	party.NewServer(party.Config{
+		RoomTimeout:    time.Duration(cfg.roomTimeoutSeconds) * time.Second,
+		CheckOrigin:    api.CheckOrigin,
+		CreationPaused: api.RoomCreationPaused,
+	}).Register(http.DefaultServeMux)
+
 	log.Printf("Server listening on %s", cfg.addr)
 	err = http.ListenAndServe(cfg.addr, nil)
 	if err != nil {

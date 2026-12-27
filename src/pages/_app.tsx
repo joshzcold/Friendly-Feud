@@ -9,9 +9,10 @@ import Script from "next/script";
 interface MyAppProps {
   Component: React.ComponentType;
   pageProps: Record<string, unknown>;
+  router: { pathname: string };
 }
 
-export default function MyApp({ Component, pageProps }: MyAppProps) {
+export default function MyApp({ Component, pageProps, router }: MyAppProps) {
   return (
     <>
       <Head>
@@ -49,7 +50,8 @@ export default function MyApp({ Component, pageProps }: MyAppProps) {
       />
       <ThemeProvider>
         <div>
-          <ToasterWithTheme />
+          {/* The controls of the party games are at the bottom of the phone. */}
+          <ToasterWithTheme position={router.pathname.startsWith("/party") ? "top-center" : undefined} />
         </div>
         <AnnouncementBanner />
         <Component {...pageProps} />

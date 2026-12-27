@@ -1,0 +1,1147 @@
+.page {
+  min-height: 100vh;
+  background: theme("colors.background");
+  color: theme("colors.foreground");
+}
+.offline {
+  position: fixed;
+  z-index: 60;
+  top: 0.5rem;
+  left: 50%;
+  padding: 0.4rem 1rem;
+  border-radius: 0.75rem;
+  background: theme("colors.failure.700");
+  color: white;
+  transform: translateX(-50%);
+}
+
+/* Score boxes, the same shape as ScoreMonitor but able to hold prices. */
+.monitor {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  align-items: center;
+  justify-content: center;
+  border: 8px solid black;
+  border-radius: 0.5rem;
+  background: linear-gradient(to top right, theme("colors.primary.900"), theme("colors.primary.500"));
+  container-type: size;
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+.monitor[data-active="true"] {
+  border-color: theme("colors.warning.500");
+  box-shadow: 0 0 0 3px black;
+}
+.monitor span {
+  color: white;
+  font-family: "Oswald", sans-serif;
+  font-size: min(67cqh, calc(170cqw / var(--length)));
+  font-weight: 700;
+  line-height: 1;
+  paint-order: stroke fill;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.06em black;
+}
+.head {
+  display: flex;
+  min-height: 11cqw;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding: 1.2cqw 2.4cqw;
+  background: theme("colors.primary.900");
+  transition: background-color 0.25s;
+}
+.head[data-tone="go"] {
+  background: theme("colors.success.900");
+}
+.head[data-tone="alert"] {
+  background: theme("colors.warning.700");
+}
+.topText {
+  min-width: 0;
+  flex: 1;
+}
+.topBox {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.4cqw;
+}
+.topBox .monitor {
+  width: 15cqw;
+  border-width: max(3px, 0.5cqw);
+}
+.monitorLabel {
+  font-size: max(0.9rem, 2.2cqw);
+  line-height: 1.15;
+  text-align: right;
+}
+.monitorLabel b {
+  display: block;
+  width: fit-content;
+  margin-left: auto;
+  padding: 0 0.4em;
+  border-radius: 0.2em;
+  background: theme("colors.warning.500");
+  color: black;
+}
+.caption {
+  font-size: max(1.25rem, 4.2cqw);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.caption small {
+  margin-left: 0.7em;
+  font-size: 0.65em;
+  font-weight: 400;
+}
+.headline {
+  font-size: max(1.6rem, 5.4cqw);
+}
+.status {
+  font-size: max(1.05rem, 2.9cqw);
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.statusText {
+  display: inline-block;
+}
+.statusText[data-bad="true"] {
+  animation: shake 0.4s ease-in-out;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.scores li {
+  width: 6rem;
+  min-width: 0;
+}
+.scores p {
+  overflow: hidden;
+  margin-top: 0.25rem;
+  font:
+    700 1rem / 1.2 "Oswald",
+    sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bank {
+  display: block;
+  font:
+    700 0.95rem / 1.2 "Oswald",
+    sans-serif;
+  text-align: center;
+}
+.scores .monitor {
+  border-width: 5px;
+}
+.scores [data-offline="true"] {
+  opacity: 0.45;
+}
+
+/* A framed board in front of its own set. Everything inside is sized from its width. */
+.board {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+}
+.frame {
+  display: flex;
+  overflow: hidden;
+  min-height: 60cqw;
+  flex-direction: column;
+  border: max(4px, 0.8cqw) solid black;
+  border-radius: 1rem;
+  color: white;
+  font-family: "Oswald", sans-serif;
+}
+.stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  background: color-mix(in srgb, theme("colors.primary.900") 50%, black);
+}
+.body {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  padding: 2.4cqw;
+}
+.frame[data-set="shop"] .body {
+  padding-top: 7cqw;
+}
+.ending {
+  align-content: end;
+  padding-bottom: 0;
+}
+.slot {
+  border: max(2px, 0.38cqw) solid white;
+  background: linear-gradient(to top, theme("colors.primary.700"), theme("colors.primary.500"));
+  color: white;
+  font-weight: 700;
+  text-shadow: max(1px, 0.28cqw) max(1px, 0.28cqw) 0 black;
+}
+.open {
+  background: linear-gradient(
+    to top,
+    theme("colors.primary.900"),
+    theme("colors.primary.500"),
+    theme("colors.primary.700")
+  );
+}
+.flip {
+  animation: flip 0.33s ease-in-out;
+}
+@keyframes flip {
+  from {
+    transform: perspective(800px) rotateX(180deg);
+  }
+  to {
+    transform: perspective(800px) rotateX(0);
+  }
+}
+.badge {
+  display: grid;
+  width: var(--size);
+  height: var(--size);
+  place-items: center;
+  border: 2px solid theme("colors.primary.900");
+  border-radius: 50%;
+  background: linear-gradient(to top right, theme("colors.primary.900"), theme("colors.primary.700"));
+  box-shadow: 2px 2px 4px rgb(0 0 0 / 0.5);
+}
+
+.wheelFrame {
+  grid-template-columns: minmax(0, 1fr) 40cqw;
+  gap: 2cqw;
+  align-items: center;
+}
+.wheelAlone .dial {
+  width: 46cqw;
+  margin: 0 auto;
+}
+.stage:has(.wheelAlone) {
+  --hub: 50%;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2cqw 3cqw;
+}
+.word {
+  display: inline-flex;
+  gap: 0.5cqw;
+}
+.tile {
+  --tile: min(5.4cqw, calc(53cqw / var(--longest) - 0.5cqw));
+  display: grid;
+  width: var(--tile);
+  height: calc(var(--tile) * 1.35);
+  place-items: center;
+  font-size: calc(var(--tile) * 0.85);
+  line-height: 1;
+  text-transform: uppercase;
+}
+/* Closed tiles sink into the wall, so that the letters are what stands out. */
+.tile:not(.open) {
+  border-color: rgb(255 255 255 / 0.55);
+  background: rgb(0 0 0 / 0.45);
+}
+.used {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3cqw 1.1cqw;
+  margin-top: 2.5cqw;
+  font-size: max(0.85rem, 2.4cqw);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.used [data-missed="true"] {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.12em;
+  opacity: 0.7;
+}
+.used [data-last="true"] {
+  color: theme("colors.warning.500");
+  opacity: 1;
+}
+.dial {
+  width: 100%;
+}
+.dialSpin {
+  transform-origin: 0 0;
+  transition: transform 3s cubic-bezier(0.15, 0.7, 0.2, 1);
+}
+.dial path {
+  stroke: white;
+  stroke-width: 1.6;
+}
+.wedge_points {
+  fill: theme("colors.primary.500");
+}
+.wedge_points[data-alt="1"] {
+  fill: theme("colors.primary.700");
+}
+.wedge_double {
+  fill: theme("colors.warning.500");
+}
+.wedge_slip {
+  fill: theme("colors.warning.900");
+}
+.wedge_spill {
+  fill: theme("colors.failure.700");
+}
+.wedgeText {
+  fill: white;
+  font:
+    700 14px "Oswald",
+    sans-serif;
+  paint-order: stroke fill;
+  stroke: black;
+  stroke-width: 2.5px;
+  text-anchor: middle;
+}
+.rim {
+  fill: black;
+  stroke: theme("colors.warning.500");
+  stroke-width: 2.5;
+}
+.hub {
+  fill: theme("colors.primary.900");
+  stroke: theme("colors.warning.500");
+  stroke-width: 4;
+}
+.star {
+  fill: theme("colors.warning.500");
+}
+.power {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  height: 3.9rem;
+  padding: 0.35rem;
+  border: 3px solid theme("colors.secondary.700");
+  border-radius: 0.5rem;
+  background: black;
+}
+.powerScale {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.powerTargets {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  color: white;
+  font:
+    700 0.8rem / 1.35 "Oswald",
+    sans-serif;
+  text-align: center;
+}
+.powerTargets span {
+  border-right: 1px solid black;
+  background: theme("colors.primary.500");
+}
+.powerTargets [data-alt="1"] {
+  background: theme("colors.primary.700");
+}
+.powerTargets [data-kind="double"] {
+  background: theme("colors.warning.500");
+  color: black;
+}
+.powerTargets [data-kind="slip"] {
+  background: theme("colors.warning.900");
+}
+.powerTargets [data-kind="spill"] {
+  background: theme("colors.failure.700");
+}
+.powerBars {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+}
+.powerBars span {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--light);
+  opacity: 0.18;
+}
+.powerBars span[data-lit="true"] {
+  box-shadow: 0 0 8px var(--light);
+  opacity: 1;
+}
+.powerBars [data-zone="low"] {
+  --light: theme("colors.success.500");
+}
+.powerBars [data-zone="mid"] {
+  --light: theme("colors.warning.500");
+}
+.powerBars [data-zone="high"] {
+  --light: theme("colors.failure.500");
+}
+.power b {
+  width: 4ch;
+  align-self: center;
+  color: theme("colors.warning.500");
+  font:
+    700 1.4rem ui-monospace,
+    monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+.hubText {
+  composes: wedgeText;
+  font-size: 26px;
+  dominant-baseline: central;
+}
+.dial .pointer {
+  fill: theme("colors.warning.500");
+  stroke: black;
+}
+
+.priceFrame {
+  gap: 2cqw;
+}
+.product {
+  display: grid;
+  grid-template-columns: 22cqw minmax(0, 1fr);
+}
+.productIcon {
+  display: grid;
+  min-height: 22cqw;
+  place-items: center;
+  background: white;
+  text-shadow: none;
+  border-right: 2px solid theme("colors.primary.900");
+  font-size: 13cqw;
+  line-height: 1;
+}
+.product[data-photo="true"] {
+  grid-template-columns: 36cqw minmax(0, 1fr);
+}
+.productPhoto {
+  position: relative;
+  min-height: 30cqw;
+  border-right: 2px solid theme("colors.primary.900");
+  background: white;
+}
+.productPhoto[data-zoomed="true"] {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.9);
+}
+.product[data-large="true"] .productPhoto {
+  min-height: 40cqw;
+}
+.climbing {
+  transition: opacity 0.2s;
+}
+.climbing[data-passed="true"] > b {
+  background: theme("colors.warning.500");
+  color: black;
+  text-shadow: none;
+}
+.productPhoto img {
+  padding: 0.8cqw;
+  object-fit: contain;
+}
+.productText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1cqw;
+  padding: 2cqw 3cqw;
+}
+.productText h2 {
+  font-size: 6cqw;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.productText p {
+  font-size: max(0.95rem, 2.3cqw);
+  font-weight: 400;
+  line-height: 1.3;
+  text-shadow: none;
+}
+.credit {
+  text-wrap: balance;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  opacity: 0.75;
+}
+.rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2cqw;
+}
+.rows li {
+  display: flex;
+  min-width: 0;
+  height: max(2.75rem, 7.4cqw);
+  align-items: center;
+  font-size: max(1.05rem, 3.2cqw);
+  line-height: 1;
+}
+.rows li > span {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  padding: 0.2em 0.4em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rows li > small {
+  padding: 0 0.6em;
+  font-size: 0.75em;
+  font-weight: 400;
+}
+.rows li > b {
+  display: grid;
+  height: 100%;
+  min-width: 3.2em;
+  padding: 0 0.3em;
+  place-items: center;
+  border-left: 2px solid theme("colors.primary.900");
+  background: linear-gradient(to top, theme("colors.primary.700"), theme("colors.primary.500"));
+}
+.rows li > b[data-result="right"] {
+  background: theme("colors.success.700");
+}
+.rows li > b[data-result="wrong"] {
+  background: theme("colors.failure.700");
+}
+.judging {
+  grid-template-columns: minmax(0, 1fr);
+}
+.judging li {
+  height: auto;
+  min-height: 3.25rem;
+}
+.judging li > span {
+  overflow-wrap: anywhere;
+  text-transform: none;
+  white-space: normal;
+}
+.judging li > b {
+  height: auto;
+  align-self: stretch;
+}
+.waiting {
+  opacity: 0.55;
+}
+
+.seams {
+  grid-auto-rows: 1fr;
+  align-content: stretch;
+  padding-block: 0;
+}
+.seam {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) repeat(var(--gems), minmax(0, 1fr));
+  align-items: center;
+  gap: 1cqw;
+}
+.seam h3 {
+  display: flex;
+  align-items: center;
+  padding: 0 1.6cqw;
+  font-size: 3.6cqw;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-shadow: 0 max(1px, 0.25cqw) 0 rgb(0 0 0 / 0.6);
+}
+/* A hollow in the rock with a gem in it. */
+.gem {
+  --size: 8cqw;
+  display: grid;
+  height: 9.6cqw;
+  place-items: center;
+  border-radius: 46% 54% 42% 58% / 58% 44% 56% 42%;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: inset 0 0.7cqw 1cqw rgb(0 0 0 / 0.55);
+  color: white;
+  font-size: 3.4cqw;
+  font-weight: 700;
+}
+.gem:nth-child(odd) {
+  border-radius: 56% 44% 54% 46% / 45% 56% 44% 55%;
+}
+.gem:not(:disabled) {
+  cursor: pointer;
+}
+.gem:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.gem:focus-visible {
+  outline: 4px solid theme("colors.warning.500");
+}
+.seams[data-watching="true"] .gem[data-mined="false"] {
+  opacity: 0.6;
+}
+
+.clueFrame[data-judging="true"] .question {
+  min-height: 0;
+  padding: 1.5cqw 3cqw;
+  font-size: clamp(1.1rem, 3cqw, 2rem);
+}
+.clueFrame {
+  grid-template-rows: 1fr;
+  gap: 2cqw;
+  align-content: stretch;
+}
+.question {
+  display: grid;
+  min-height: 34cqw;
+  padding: 3cqw 5cqw;
+  place-items: center;
+  font-size: clamp(1.4rem, 5.6cqw, 4rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+}
+.answer {
+  padding: 1.6cqw 3cqw;
+  font-size: clamp(1.5rem, 5.4cqw, 4rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-transform: uppercase;
+}
+.judge {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, theme("colors.primary.900") 50%, black);
+}
+.key {
+  height: 3rem;
+  border: 3px solid white;
+  background: linear-gradient(to top, theme("colors.primary.700"), theme("colors.primary.500"));
+  color: white;
+  font:
+    700 1.4rem / 1 "Oswald",
+    sans-serif;
+  text-shadow: 2px 2px 0 black;
+}
+.key[data-vowel="true"] {
+  border-color: theme("colors.warning.500");
+}
+.key:disabled {
+  border-color: theme("colors.primary.300");
+  border-style: dashed;
+  background: theme("colors.primary.900");
+  opacity: 0.45;
+}
+.buzzer {
+  display: block;
+  width: min(100%, 20rem, 34vh);
+  margin: 0 auto;
+  font:
+    700 1.8rem "Oswald",
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+  touch-action: manipulation;
+}
+.buzzer img {
+  width: 100%;
+  height: auto;
+}
+.buzzer[data-mine="true"] {
+  border-radius: 1rem;
+  background: theme("colors.success.700");
+  color: white;
+}
+.buzzer[data-mine="true"]:disabled img {
+  filter: none;
+  opacity: 1;
+}
+.buzzer:disabled img {
+  filter: grayscale(0.8) brightness(0.8);
+}
+
+.projector {
+  display: grid;
+  grid-template-columns: 1240px;
+  justify-content: center;
+  gap: 24px;
+}
+.projector[data-sides="true"] {
+  grid-template-columns: 192px 1060px 192px;
+  align-items: center;
+}
+.projector[data-sides="true"] .scores {
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+.projector[data-sides="true"] .scores li {
+  width: 192px;
+}
+.projector[data-sides="true"] .scores .monitor {
+  border-width: 8px;
+}
+.projector[data-sides="true"] .scores p {
+  font-size: 2rem;
+}
+
+.projector[data-crowded="true"][data-sides="true"] {
+  grid-template-columns: 160px 1060px 160px;
+}
+.projector[data-crowded="true"][data-sides="true"] .scores {
+  gap: 0.6rem;
+}
+.projector[data-crowded="true"][data-sides="true"] .scores li {
+  width: 136px;
+}
+.projector[data-crowded="true"][data-sides="true"] .scores p {
+  margin-top: 0;
+  font-size: 1.4rem;
+}
+.projector[data-crowded="true"][data-sides="true"] .scoreCritter {
+  width: 56px;
+  height: 56px;
+}
+
+.projector .frame {
+  min-height: 66cqw;
+}
+
+/* The price is what everyone waits for, so it hangs there as a big tag. */
+.frame:is([data-set="shop"], [data-set="cards"]) .topBox .monitor {
+  position: relative;
+  width: max(6.5rem, 23cqw);
+  padding-left: 12%;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: 2.6;
+  background: theme("colors.warning.500");
+  box-shadow: none;
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%);
+}
+.frame:is([data-set="shop"], [data-set="cards"]) .topBox .monitor::before {
+  position: absolute;
+  left: 7%;
+  width: 7%;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  background: theme("colors.primary.900");
+  content: "";
+}
+.frame:is([data-set="shop"], [data-set="cards"]) .topBox .monitor span {
+  color: black;
+  -webkit-text-stroke: 0;
+}
+.frame:is([data-set="shop"], [data-set="cards"]) .topBox .monitor[data-active="true"] {
+  animation: stamp 0.35s ease-out;
+}
+
+/* The host's board is kept short enough to leave the whole console on one screen. */
+@media (min-width: 1024px) {
+  .host .board {
+    max-width: max(30rem, calc((100vh - 16rem) * 1.6));
+    margin: 0 auto;
+  }
+  .host ~ aside .keys {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.4rem;
+  }
+  .host ~ aside .key {
+    height: 2.2rem;
+    border-width: 2px;
+    font-size: 1.1rem;
+  }
+}
+.phone .key {
+  height: 2.6rem;
+}
+.phone .scores {
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+}
+.phone .scores li {
+  width: 4rem;
+}
+.phone .scores p {
+  margin-top: 0.1rem;
+  font-size: 0.85rem;
+}
+.phone .bank {
+  font-size: 0.8rem;
+}
+.phone .frame {
+  min-height: 0;
+}
+.phone .head {
+  min-height: 3.6rem;
+  padding: 0.35rem 0.75rem;
+}
+.phone .topBox .monitor {
+  width: 4.6rem;
+}
+.phone .scoreCritter {
+  top: -0.6rem;
+  left: -0.9rem;
+  width: 2rem;
+  height: 2rem;
+}
+.phoneLogo {
+  height: clamp(2.75rem, 8vh, 5rem);
+}
+@media (max-width: 479px) {
+  .phone .keys {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.4rem;
+  }
+}
+/* Short phones give up some of the header so that the controls stay on screen. */
+@media (max-width: 479px) and (max-height: 640px) {
+  .phoneLogo {
+    height: 2.1rem;
+  }
+  .phone .scores li {
+    width: 3.4rem;
+  }
+  .phone .dial {
+    width: 18vh;
+  }
+  .phone .key {
+    height: 2.3rem;
+  }
+  .phone .seam h3 {
+    padding: 0.6cqw 3cqw;
+  }
+  .phone .gem {
+    height: 11.5cqw;
+  }
+}
+
+@container (max-width: 479px) {
+  .wheelFrame {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5cqw;
+    padding: 3.5cqw 3cqw;
+  }
+  .frame[data-set="shop"] .body {
+    padding-top: 10cqw;
+  }
+  .tile {
+    --tile: min(8.5cqw, 3.4vh, calc(90cqw / var(--longest) - 0.5cqw));
+  }
+  .dial {
+    width: min(42cqw, 21vh);
+    margin: 0 auto;
+  }
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seam {
+    grid-template-columns: repeat(var(--gems), minmax(0, 1fr));
+    padding-bottom: 1.5cqw;
+  }
+  .seam h3 {
+    grid-column: 1 / -1;
+    padding: 1.5cqw 1cqw 0;
+    font-size: 5.2cqw;
+  }
+  .gem {
+    --size: 10.5cqw;
+    height: 13cqw;
+    font-size: 4.8cqw;
+  }
+}
+.bulb {
+  fill: theme("colors.warning.200");
+  animation: bulb 1.6s steps(1) infinite;
+  animation-delay: calc(var(--bulb) * -0.4s);
+}
+.dial[data-spinning="true"] .bulb {
+  animation-duration: 0.4s;
+  animation-delay: calc(var(--bulb) * -0.1s);
+}
+.dial[data-spinning="true"] .pointer {
+  transform-origin: 0 -126px;
+  animation: flick 0.14s linear 20;
+}
+@keyframes bulb {
+  50% {
+    fill: theme("colors.warning.700");
+  }
+}
+@keyframes flick {
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+.turnOver {
+  animation: turnOver 0.45s ease-out calc(var(--order) * 35ms) backwards;
+}
+@keyframes turnOver {
+  /* A tile waits for its turn as a closed one, so the phrase never has holes in it. */
+  0% {
+    border-color: rgb(255 255 255 / 0.55);
+    background: rgb(0 0 0 / 0.45);
+    color: transparent;
+    text-shadow: none;
+    transform: perspective(800px) rotateX(0);
+  }
+  49% {
+    border-color: rgb(255 255 255 / 0.55);
+    background: rgb(0 0 0 / 0.45);
+    color: transparent;
+    text-shadow: none;
+    transform: perspective(800px) rotateX(90deg);
+  }
+  50% {
+    filter: brightness(2.2);
+    transform: perspective(800px) rotateX(90deg);
+  }
+}
+.product {
+  animation: arrive 0.45s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(12%) scale(0.92);
+  }
+}
+/* These wait for the price to finish counting up. */
+.dealt {
+  animation: arrive 0.4s cubic-bezier(0.3, 1.4, 0.6, 1) calc(var(--roll) + var(--order) * 0.18s) backwards;
+}
+.late {
+  animation: arrive 0.4s cubic-bezier(0.3, 1.4, 0.6, 1) var(--roll) backwards;
+}
+.lockedIn {
+  animation: stamp 0.35s ease-out;
+}
+@keyframes stamp {
+  40% {
+    filter: brightness(1.7);
+    transform: scale(1.05);
+  }
+}
+.rowCritter {
+  width: 1.9em;
+  height: 1.9em;
+  flex: none;
+  margin-left: 0.3em;
+}
+.unearth {
+  animation: unearth 0.5s cubic-bezier(0.3, 1.3, 0.6, 1);
+}
+@keyframes unearth {
+  from {
+    opacity: 0;
+    transform: scale(0.35) rotate(-4deg);
+  }
+}
+.gemArt,
+.gemValue {
+  grid-area: 1 / 1;
+}
+.gemArt {
+  height: calc(var(--size) * 1.12);
+  overflow: visible;
+  transition: transform 0.15s;
+}
+.gem:not(:disabled):hover .gemArt {
+  transform: scale(1.12) rotate(-6deg);
+}
+.gemValue {
+  position: relative;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em black;
+}
+.glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glint 5s ease-in-out infinite backwards;
+}
+@keyframes glint {
+  0%,
+  20%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1.1) rotate(45deg);
+  }
+}
+.buzzer:not(:disabled) img {
+  animation: throb 0.9s ease-in-out infinite;
+}
+.buzzer:active:not(:disabled) img {
+  animation: none;
+  transform: translateY(4%) scale(0.94);
+}
+@keyframes throb {
+  50% {
+    transform: scale(1.04);
+  }
+}
+.hostTile:hover .tileLogo {
+  animation: wiggle 0.6s ease-in-out;
+}
+@keyframes wiggle {
+  25% {
+    transform: rotate(-3deg) scale(1.04);
+  }
+  75% {
+    transform: rotate(3deg) scale(1.04);
+  }
+}
+
+.scores li {
+  position: relative;
+}
+.scores :is(p, .bank) {
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+.scoreBox {
+  position: relative;
+}
+.scoreCritter {
+  position: absolute;
+  z-index: 1;
+  top: -0.9rem;
+  left: -0.7rem;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.change {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  color: #86efac;
+  font:
+    700 1.6rem / 1 "Oswald",
+    sans-serif;
+  paint-order: stroke fill;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: floatUp 2.4s ease-out forwards;
+  -webkit-text-stroke: 0.2em black;
+}
+.change[data-lost="true"] {
+  color: #fca5a5;
+}
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 60%) scale(0.4);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -130%);
+  }
+}
+
+/* The big screen leaves room above the board for the characters. */
+.projector[data-characters="true"] {
+  padding-top: 142px;
+}
+.projector[data-sides="true"] .scoreCritter {
+  position: static;
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto -8px;
+}
+/* Phones have the box at the very top of the screen. */
+.phone .change {
+  top: 85%;
+  left: 100%;
+}
+.projector[data-sides="true"] .bank {
+  font-size: 1.5rem;
+}
+/* Beside the box, so that it never covers the name above. */
+.projector[data-sides="true"] .change {
+  top: 100%;
+  left: 100%;
+  font-size: 3rem;
+}
+.projector[data-sides="true"] .scores:last-child .change {
+  left: 0;
+}
+.projector[data-crowded="true"][data-sides="true"] .change {
+  font-size: 2.2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb,
+  .dial[data-spinning="true"] .pointer,
+  .turnOver,
+  .statusText[data-bad="true"],
+  .product,
+  .dealt,
+  .late,
+  .lockedIn,
+  .unearth,
+  .glint,
+  .buzzer:not(:disabled) img,
+  .hostTile:hover .tileLogo,
+  .change {
+    animation: none;
+  }
+  .dialSpin {
+    transition: none;
+  }
+  .flip {
+    animation: none;
+  }
+}

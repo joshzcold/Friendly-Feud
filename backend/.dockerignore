@@ -2,6 +2,7 @@
 *
 # Allow list
 !api/
+!party/
 !go.mod
 !go.sum
 !main.go
