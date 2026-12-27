@@ -33,7 +33,9 @@ func mergeGame(game *game, newData *game) {
 			player.Avatar = randomAvatar()
 		}
 	}
-	game.RegisteredPlayers = newData.RegisteredPlayers
+	if newData.RegisteredPlayers != nil {
+		game.RegisteredPlayers = newData.RegisteredPlayers
+	}
 }
 
 func NewData(client *Client, event *Event) GameError {
@@ -87,7 +89,11 @@ func SendUnknown(client *Client, event *Event) GameError {
 	if storeError.code != "" {
 		return storeError
 	}
-	message, err := json.Marshal(event)
+	// Everyone in the room receives this, so leave out the host's credentials
+	publicEvent := *event
+	publicEvent.HostPassword = ""
+	publicEvent.Session = ""
+	message, err := json.Marshal(publicEvent)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}

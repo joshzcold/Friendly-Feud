@@ -4,9 +4,27 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 )
+
+const gamesDir = "games"
+
+// readGameFile reads a bundled game such as "games/en/normal/1.json".
+// os.Root rejects any path that leaves the games directory.
+func readGameFile(path string) ([]byte, error) {
+	relativePath, err := filepath.Rel(gamesDir, path)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(gamesDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(relativePath)
+}
 
 // addGameKeys Add state data to a loaded game
 func addGameKeys(game *game) error {
@@ -32,17 +50,16 @@ func LoadGame(client *Client, event *Event) GameError {
 	gameBytes, err := json.Marshal(event.Data)
 	loadedGame := game{}
 	if event.File != "" {
-		filePath := filepath.Join(event.File)
-		_, err = os.Stat(filePath)
+		gameBytes, err = readGameFile(event.File)
 		if err != nil {
-			return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
+			log.Println("Failed to load game file", err)
+			return GameError{code: SERVER_ERROR, message: "game file not found"}
 		}
-		gameBytes, err = os.ReadFile(filePath)
 	}
-	json.Unmarshal(gameBytes, &loadedGame)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
+	json.Unmarshal(gameBytes, &loadedGame)
 	room.Game.FinalRound = loadedGame.FinalRound
 	room.Game.FinalRound2 = loadedGame.FinalRound
 	room.Game.FinalRoundTimers = loadedGame.FinalRoundTimers
