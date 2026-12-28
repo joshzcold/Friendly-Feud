@@ -336,7 +336,7 @@ func TestRoomLifecycleOverWebsocket(t *testing.T) {
 
 	server.expireRooms(time.Now().Add(2 * time.Hour))
 	back.until(action("quit"))
-	if server.findRoom(code) != nil {
+	if _, err := server.findRoom(code); err != errNoRoom {
 		t.Fatal("room should have expired")
 	}
 }

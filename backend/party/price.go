@@ -40,6 +40,7 @@ type priceResult struct {
 }
 
 type price struct {
+	seed     string // decides the picture ids
 	currency string
 	credit   string
 	cards    string // "magic" or "pokemon" when every product is such a card
@@ -70,7 +71,9 @@ func cardKind(products []product) string {
 	return kind
 }
 
-func (p *price) Load(pack []byte) error {
+func (p *price) Load(pack []byte) error { return p.load(pack, secret()) }
+
+func (p *price) load(pack []byte, seed string) error {
 	var data struct {
 		Currency string    `json:"currency"`
 		Products []product `json:"products"`
@@ -111,14 +114,14 @@ func (p *price) Load(pack []byte) error {
 		default:
 			continue
 		}
-		// Random ids keep players from looking up the pictures of later items.
-		item.Image = secret()
+		// Secret ids keep players from looking up the pictures of later items.
+		item.Image = pictureID(seed, i)
 		pictures[item.Image] = pic
 	}
 	cards := cardKind(data.Products)
 	p.restart = func() {
 		restart := p.restart
-		*p = price{hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: draw(data.Products, data.Rounds), pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}, finished: map[int][]priceResult{}, restart: restart}
+		*p = price{seed: seed, hideFromHost: p.hideFromHost, currency: data.Currency, credit: data.Credit, cards: cards, products: draw(data.Products, data.Rounds), pictures: pictures, index: -1, phase: "ready", guesses: map[string]int{}, finished: map[int][]priceResult{}, restart: restart}
 	}
 	p.restart()
 	return nil

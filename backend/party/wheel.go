@@ -52,7 +52,7 @@ type wheel struct {
 }
 
 // ending is how a puzzle finished. Both are empty when the host revealed the phrase.
-type ending struct{ winner, event string }
+type ending struct{ Winner, Event string }
 
 // foldLetter maps a letter to its unaccented capital, or returns 0 for anything that is not A to Z.
 func foldLetter(r rune) rune {
@@ -120,7 +120,7 @@ func (w *wheel) goTo(t *Table, round int) {
 	w.winner, w.event, w.double, w.letter = "", "", false, ""
 	w.bank, w.used = map[string]int{}, map[rune]bool{}
 	if end, ok := w.ended[round]; ok {
-		w.phase, w.winner, w.event = "solved", end.winner, end.event
+		w.phase, w.winner, w.event = "solved", end.Winner, end.Event
 	} else if round != titleRound {
 		w.turn = t.nextPlayer(w.opener)
 		w.opener, w.phase = w.turn, "spin"

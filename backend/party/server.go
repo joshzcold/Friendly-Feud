@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 const (
@@ -29,12 +30,16 @@ const (
 	pingPeriod         = 50 * time.Second
 )
 
-var themeName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,30}$`)
+var (
+	themeName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,30}$`)
+	roomCode  = regexp.MustCompile(`^[A-Z]{4}$`)
+)
 
 type Config struct {
 	RoomTimeout    time.Duration
 	CheckOrigin    func(*http.Request) bool
 	CreationPaused func() bool
+	DB             *gorm.DB // where rooms are saved, or nil to keep them in memory only
 }
 
 type Server struct {
@@ -44,6 +49,8 @@ type Server struct {
 	mu       sync.Mutex
 	rooms    map[string]*Room
 	uploads  *quota
+	store    *store     // nil without a database
+	opening  sync.Mutex // held while a code is looked up in the store, so that a room is only opened once
 }
 
 type Room struct {
@@ -66,6 +73,10 @@ type Room struct {
 	conns            map[*conn]Actor
 	lastActive       time.Time
 	closed           bool
+	stored           bool                   // whether the server saves this room
+	dirty            bool                   // changed since the last save
+	staged           map[string]partyUpload // uploads that changed since the last save
+	saving           sync.Mutex             // held during a save, and always taken before mu
 }
 
 type conn struct {
@@ -90,13 +101,20 @@ type inbound struct {
 }
 
 func NewServer(cfg Config) *Server {
-	return &Server{
+	s := &Server{
 		cfg:      cfg,
 		upgrader: websocket.Upgrader{CheckOrigin: cfg.CheckOrigin},
 		rooms:    map[string]*Room{},
 		cards:    newCardStore(),
 		uploads:  &quota{max: maxUploadBytes},
 	}
+	if cfg.DB != nil {
+		var err error
+		if s.store, err = newStore(cfg.DB); err != nil {
+			log.Println("party: rooms are only kept in memory:", err)
+		}
+	}
+	return s
 }
 
 func (s *Server) Register(mux *http.ServeMux) {
@@ -116,6 +134,15 @@ func (s *Server) Register(mux *http.ServeMux) {
 	go func() {
 		for range time.Tick(time.Minute) {
 			s.expireRooms(time.Now())
+		}
+	}()
+	if s.store == nil {
+		return
+	}
+	s.expireRooms(time.Now())
+	go func() {
+		for range time.Tick(saveEvery) {
+			s.Save()
 		}
 	}()
 }
@@ -145,17 +172,23 @@ func sameToken(a, b string) bool {
 func (s *Server) expireRooms(now time.Time) {
 	s.mu.Lock()
 	expired := []*Room{}
-	for code, room := range s.rooms {
+	for _, room := range s.rooms {
 		room.mu.Lock()
 		if now.Sub(room.lastActive) > s.cfg.RoomTimeout {
-			delete(s.rooms, code)
+			room.closed = true
 			expired = append(expired, room)
 		}
 		room.mu.Unlock()
 	}
 	s.mu.Unlock()
 	for _, room := range expired {
-		room.close()
+		s.end(room)
+	}
+	if s.store != nil {
+		s.Save()
+		if err := s.store.deleteOlder(now.Add(-s.cfg.RoomTimeout)); err != nil {
+			log.Println("party: deleting old rooms failed:", err)
+		}
 	}
 }
 
@@ -169,24 +202,102 @@ func (s *Server) createRoom(game, pack string) (*Room, error) {
 	} else if err := loadBuiltIn(engine, game, pack); err != nil {
 		return nil, err
 	}
-	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, music: music{Volume: defaultVolume}, conns: map[*conn]Actor{}, lastActive: time.Now(), quota: s.uploads}
+	room := &Room{hostToken: secret(), game: game, pack: pack, engine: engine, music: music{Volume: defaultVolume}, conns: map[*conn]Actor{}, lastActive: time.Now(), quota: s.uploads, stored: s.store != nil}
+	s.opening.Lock()
+	defer s.opening.Unlock()
+	if err := s.pickCode(room); err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.rooms) >= maxRooms {
-		return nil, errServerFull
-	}
-	room.code = newCode()
-	for s.rooms[room.code] != nil {
-		room.code = newCode()
-	}
 	s.rooms[room.code] = room
 	return room, nil
 }
 
-func (s *Server) findRoom(code string) *Room {
+// pickCode finds a free code, counting saved rooms that nobody has opened since a restart.
+// It must be called with the opening lock held.
+func (s *Server) pickCode(room *Room) error {
+	s.mu.Lock()
+	total := len(s.rooms)
+	s.mu.Unlock()
+	if s.store != nil {
+		saved, err := s.store.count()
+		if err != nil {
+			log.Println("party: counting rooms failed:", err)
+			return errServerFull
+		}
+		total = max(total, saved)
+	}
+	if total >= maxRooms {
+		return errServerFull
+	}
+	for {
+		room.code = newCode()
+		found, err := s.lookUp(room.code)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return nil
+		}
+	}
+}
+
+func (s *Server) lookUp(code string) (bool, error) {
+	s.mu.Lock()
+	open := s.rooms[code] != nil
+	s.mu.Unlock()
+	if open || s.store == nil {
+		return open, nil
+	}
+	saved, err := s.store.has(code)
+	if err != nil {
+		log.Println("party: looking up a room failed:", err)
+		return false, errServerFull
+	}
+	return saved, nil
+}
+
+// findRoom opens a saved room if needed. It only returns errNoRoom when the room is really gone,
+// because browsers forget their seat after that.
+func (s *Server) findRoom(code string) (*Room, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	opened := func() *Room {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.rooms[code]
+	}
+	if room := opened(); room != nil {
+		return room, nil
+	}
+	if s.store == nil || !roomCode.MatchString(code) {
+		return nil, errNoRoom
+	}
+	s.opening.Lock()
+	defer s.opening.Unlock()
+	if room := opened(); room != nil {
+		return room, nil
+	}
+	row, uploads, err := s.store.load(code)
+	if err == errNoRoom {
+		return nil, err
+	}
+	if err != nil {
+		log.Println("party: loading a room failed:", err)
+		return nil, errServerFull
+	}
+	room, err := s.restore(row, uploads)
+	if err == errServerFull {
+		return nil, err
+	}
+	if err != nil {
+		log.Println("party: a saved room cannot be opened:", err)
+		return nil, errNoRoom
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.rooms[strings.ToUpper(strings.TrimSpace(code))]
+	s.rooms[code] = room
+	return room, nil
 }
 
 // push never blocks: a client too slow to drain its queue is dropped and can reconnect.
@@ -207,8 +318,9 @@ func (c *conn) fail(err error) {
 	c.push(map[string]string{"action": "error", "code": err.Error()})
 }
 
-// broadcast must be called with the room lock held.
+// broadcast sends everyone the new state and leaves it to be saved. It must be called with the room lock held.
 func (r *Room) broadcast() {
+	r.dirty = true
 	for c, who := range r.conns {
 		c.push(map[string]any{
 			"action": "state",
@@ -341,9 +453,9 @@ func (s *Server) enter(c *conn, in inbound) error {
 		return nil
 	}
 
-	room := s.findRoom(in.Room)
-	if room == nil {
-		return errNoRoom
+	room, err := s.findRoom(in.Room)
+	if err != nil {
+		return err
 	}
 	room.mu.Lock()
 	defer room.mu.Unlock()
@@ -401,27 +513,42 @@ func (s *Server) handle(c *conn, in inbound) error {
 		}
 		room.mu.Unlock()
 		if ok && who.Role == RoleHost {
-			s.mu.Lock()
-			delete(s.rooms, room.code)
-			s.mu.Unlock()
-			room.close()
+			s.end(room)
 		}
 		c.room = nil
 		return nil
 	}
 
-	room.mu.Lock()
-	defer room.mu.Unlock()
-	who, ok := room.conns[c]
+	uploaded, err := room.play(c, in)
+	if uploaded {
+		// Uploads are too big to keep an extra copy around until the next regular save.
+		s.save(room)
+	}
+	return err
+}
+
+// play handles a message from someone in the room, and reports whether there is an upload to save.
+func (r *Room) play(c *conn, in inbound) (uploaded bool, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	who, ok := r.conns[c]
 	if !ok {
-		return errNoRoom
+		return false, errNoRoom
 	}
-	room.lastActive = time.Now()
-	if err := room.act(who, in); err != nil {
-		return err
+	r.lastActive, r.dirty = time.Now(), true
+	if err := r.act(who, in); err != nil {
+		return false, err
 	}
-	room.broadcast()
-	return nil
+	r.broadcast()
+	return len(r.staged) > 0, nil
+}
+
+// dropPack forgets an uploaded pack after another one was picked.
+func (r *Room) dropPack() {
+	if r.held["pack"] > 0 {
+		r.stage("pack", partyUpload{})
+	}
+	r.hold("pack", 0)
 }
 
 func (r *Room) act(who Actor, in inbound) error {
@@ -438,13 +565,13 @@ func (r *Room) act(who Actor, in inbound) error {
 			return err
 		}
 		r.game, r.pack, r.engine = in.Game, in.Game, engine
-		r.hold("pack", 0)
+		r.dropPack()
 	case "pick_pack":
 		if err := loadBuiltIn(r.engine, r.game, in.Pack); err != nil {
 			return err
 		}
 		r.pack = in.Pack
-		r.hold("pack", 0)
+		r.dropPack()
 	case "load_pack":
 		before := r.held["pack"]
 		if err := r.hold("pack", len(in.Payload)); err != nil {
@@ -455,6 +582,7 @@ func (r *Room) act(who Actor, in inbound) error {
 			return err
 		}
 		r.pack = ""
+		r.stage("pack", partyUpload{Mime: "application/json", Data: in.Payload})
 	case "set_theme":
 		if !themeName.MatchString(in.Name) {
 			return errBadInput

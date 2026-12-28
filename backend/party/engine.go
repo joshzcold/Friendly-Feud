@@ -40,6 +40,9 @@ type Engine interface {
 	Load(pack []byte) error
 	// Restart plays the loaded pack from the beginning, with a new draw if the pack asks for one.
 	Restart()
+	// Save returns the state as something that can be written as JSON, and Restore continues from it with the same pack.
+	Save() any
+	Restore(pack, state []byte) error
 	Apply(t *Table, who Actor, move string, payload json.RawMessage) error
 	// View must leave out anything the actor should not know yet.
 	View(t *Table, who Actor) any

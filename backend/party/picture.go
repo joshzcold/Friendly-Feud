@@ -44,10 +44,19 @@ func decodePicture(url string) (picture, error) {
 	return picture{mime: mime, data: data}, nil
 }
 
-func (s *Server) servePicture(w http.ResponseWriter, r *http.Request) {
-	room := s.findRoom(r.PathValue("room"))
-	if room == nil {
+// notFound tells the browser to try again later when the room may still exist.
+func notFound(w http.ResponseWriter, r *http.Request, err error) {
+	if err == errNoRoom {
 		http.NotFound(w, r)
+		return
+	}
+	http.Error(w, "try again later", http.StatusServiceUnavailable)
+}
+
+func (s *Server) servePicture(w http.ResponseWriter, r *http.Request) {
+	room, err := s.findRoom(r.PathValue("room"))
+	if err != nil {
+		notFound(w, r, err)
 		return
 	}
 	room.mu.Lock()

@@ -60,8 +60,10 @@ func (r *Room) swapMedia(kind string, id *string, payload json.RawMessage, decod
 			r.media = map[string]picture{}
 		}
 		r.media[next] = media
+		r.stage(kind, partyUpload{MediaID: next, Mime: media.mime, Data: media.data})
 	} else {
 		r.hold(kind, 0)
+		r.stage(kind, partyUpload{})
 	}
 	delete(r.media, *id)
 	*id = next
@@ -89,9 +91,9 @@ func (r *Room) setMusic(payload json.RawMessage) error {
 }
 
 func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
-	room := s.findRoom(r.PathValue("room"))
-	if room == nil {
-		http.NotFound(w, r)
+	room, err := s.findRoom(r.PathValue("room"))
+	if err != nil {
+		notFound(w, r, err)
 		return
 	}
 	room.mu.Lock()

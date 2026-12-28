@@ -6,7 +6,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/joshzcold/Cold-Friendly-Feud/api"
@@ -91,11 +93,20 @@ func main() {
 		roomCode := httpRequest.PathValue("roomCode")
 		api.FetchTitleMusic(httpWriter, roomCode)
 	})
-	party.NewServer(party.Config{
+	partyServer := party.NewServer(party.Config{
 		RoomTimeout:    time.Duration(cfg.roomTimeoutSeconds) * time.Second,
 		CheckOrigin:    api.CheckOrigin,
 		CreationPaused: api.RoomCreationPaused,
-	}).Register(http.DefaultServeMux)
+		DB:             api.SQLiteDB(),
+	})
+	partyServer.Register(http.DefaultServeMux)
+	go func() {
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+		<-stop
+		partyServer.Save()
+		os.Exit(0)
+	}()
 
 	log.Printf("Server listening on %s", cfg.addr)
 	err = http.ListenAndServe(cfg.addr, nil)

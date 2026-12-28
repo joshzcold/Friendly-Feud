@@ -59,8 +59,8 @@ type quarry struct {
 
 // verdict is the last judgement on a gem, kept so the host can take it back.
 type verdict struct {
-	id, picker string
-	points     int
+	ID, Picker string
+	Points     int
 }
 
 func (q *quarry) Load(pack []byte) error {
@@ -188,17 +188,17 @@ func (q *quarry) Apply(t *Table, who Actor, move string, payload json.RawMessage
 			t.cue("right")
 			return nil
 		}
-		q.verdict.points = -q.value() / 2
-		t.addScore(q.buzzed, q.verdict.points)
+		q.verdict.Points = -q.value() / 2
+		t.addScore(q.buzzed, q.verdict.Points)
 		q.locked[q.buzzed] = true
 		t.cue("wrong")
 		q.reopen(t)
 		return nil
 	case move == "undo" && q.canUndo(t):
 		last := q.verdict
-		t.addScore(last.id, -last.points)
-		delete(q.locked, last.id)
-		q.phase, q.buzzed, q.winner, q.picker, q.verdict = "answering", last.id, "", last.picker, nil
+		t.addScore(last.ID, -last.Points)
+		delete(q.locked, last.ID)
+		q.phase, q.buzzed, q.winner, q.picker, q.verdict = "answering", last.ID, "", last.Picker, nil
 		return nil
 	case move == "release" && q.phase == "answering":
 		q.reopen(t)
@@ -285,7 +285,7 @@ func (q *quarry) allJudged() bool {
 
 // canUndo is false once somebody else has buzzed in, since their answer would be lost.
 func (q *quarry) canUndo(t *Table) bool {
-	return q.verdict != nil && t.player(q.verdict.id) != nil && (q.phase == "open" || q.phase == "reveal")
+	return q.verdict != nil && t.player(q.verdict.ID) != nil && (q.phase == "open" || q.phase == "reveal")
 }
 
 func (q *quarry) applyPick(t *Table, payload json.RawMessage) error {
