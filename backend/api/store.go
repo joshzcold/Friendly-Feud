@@ -3,6 +3,8 @@ package api
 import (
 	"fmt"
 	"log"
+
+	"gorm.io/gorm"
 )
 
 var store gameStore
@@ -45,6 +47,14 @@ func NewGameStore(gameStore string) error {
 		store, _ = NewSQLiteStore()
 	default:
 		return fmt.Errorf("unknown store: %q", gameStore)
+	}
+	return nil
+}
+
+// SQLiteDB returns the open database, or nil when another store is in use.
+func SQLiteDB() *gorm.DB {
+	if s, ok := store.(*SQLiteStore); ok {
+		return s.db
 	}
 	return nil
 }

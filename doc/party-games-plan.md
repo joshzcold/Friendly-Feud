@@ -36,11 +36,16 @@ stand out. Use the theme colors from `tailwind.config.js` so every theme keeps w
   kept in memory with the room, along with the other game window settings: hidden room code, music volume and play state.
 - Anyone can host a room, so the uploads of all rooms together may use up to 512 MB, and there can be 2000 rooms. Both
   limits are in `quota.go`.
+- With the sqlite store, rooms are saved to `party_rooms` in the same database as Friendly Feud, about a second after they
+  change and when the backend is told to stop. A saved room is opened again when somebody returns to it, so a restart or an
+  update does not end the game. Uploads are in `party_uploads`, and are only written when they change. Closing a room deletes
+  it, and so does `ROOM_TIMEOUT_SECONDS` without activity. With the memory store, a restart drops the rooms.
 - The server owns all game state. Clients send moves, and the server decides the outcome.
 - `src/lib/party/useMoment.ts` turns the server's cues into moments that the mascots, particles and sounds react to. It
   holds back the outcome of a spin or a reveal until its animation has finished, and `src/components/party/fx/` draws it.
 - Every client gets a view built for its role, so answers and prices never reach a player's browser early.
-- A game implements the `Engine` interface: `Apply` a move, build a `View`, `Load` a pack, react to `PlayerLeft`.
+- A game implements the `Engine` interface: `Apply` a move, build a `View`, `Load` a pack, react to `PlayerLeft`,
+  and `Save` and `Restore` its state. New fields of a game must be added to its state in `state.go`, which a test checks.
 
 ## The games
 
@@ -87,11 +92,11 @@ script also refreshes. Pokémon search and prices come live from TCGdex.
 - [x] Uploadable content packs
 - [x] In-browser creator that builds, edits and saves packs
 - [x] Magic and Pokémon card packs for The Price is Close
+- [x] Rooms saved in the sqlite store
 - [x] Unit tests and an end-to-end test per game
 
 ## Next steps
 
-- [ ] Persist party rooms in the sqlite store (they are in memory, so a restart drops them)
 - [ ] Show party rooms in the site admin console
 - [ ] Buzzer latency compensation, as Feud has
 - [ ] Packs in other languages
