@@ -325,3 +325,60 @@ func TestClosingWhileSavingStaysClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestSavedMediaIsServedFromTheDatabase(t *testing.T) {
+	server, _ := start(t, filepath.Join(t.TempDir(), "party.db"))
+	room, err := server.createRoom("wheel", "")
+	must(t, err)
+	get := func(id string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.SetPathValue("room", room.code)
+		r.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		server.serveMedia(w, r)
+		return w
+	}
+	upload := func(data []byte) string {
+		room.mu.Lock()
+		defer room.mu.Unlock()
+		url, _ := json.Marshal(string(data))
+		must(t, room.swapMedia("logo", &room.logo, url, func(s string) (picture, error) {
+			return picture{mime: "image/png", data: []byte(s)}, nil
+		}))
+		room.dirty = true
+		return room.logo
+	}
+	inMemory := func(id string) bool {
+		room.mu.Lock()
+		defer room.mu.Unlock()
+		return room.media[id].data != nil
+	}
+
+	first := upload([]byte("first logo"))
+	if got := get(first); got.Body.String() != "first logo" {
+		t.Fatalf("unsaved logo: %d %q", got.Code, got.Body)
+	}
+	server.Save()
+	if inMemory(first) {
+		t.Error("saved logo is still in memory")
+	}
+	if got := get(first); got.Body.String() != "first logo" || got.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("saved logo: %d %q", got.Code, got.Body)
+	}
+	used := inUse(server)
+	if used != len("first logo") {
+		t.Errorf("%d bytes count towards the quota", used)
+	}
+	second := upload([]byte("second"))
+	server.Save()
+	if get(first).Code != 404 || get(second).Body.String() != "second" {
+		t.Error("replacing the logo did not work")
+	}
+
+	pool, err := server.store.db.DB()
+	must(t, err)
+	pool.Close()
+	if got := get(second); got.Code != 503 {
+		t.Errorf("a database error gave %d, so browsers would not try again", got.Code)
+	}
+}

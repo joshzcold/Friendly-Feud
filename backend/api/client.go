@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -79,6 +80,43 @@ type Client struct {
 
 	// Stop the goroutine
 	stop chan bool
+
+	// Closed when the connection has ended, so nothing keeps waiting for this client.
+	gone     chan struct{}
+	goneOnce sync.Once
+
+	// Hubs this client was registered with. Only its own readPump goroutine uses them.
+	hubs map[*Hub]bool
+}
+
+func newClient(conn *websocket.Conn) *Client {
+	return &Client{
+		conn: conn,
+		send: make(chan []byte, 256),
+		stop: make(chan bool),
+		gone: make(chan struct{}),
+		hubs: make(map[*Hub]bool),
+	}
+}
+
+// deliver queues a message, or drops it if the client has disconnected.
+func (c *Client) deliver(message []byte) {
+	select {
+	case c.send <- message:
+	case <-c.gone:
+	}
+}
+
+// halt stops one of the client's goroutines, unless they have already ended with the connection.
+func (c *Client) halt() {
+	select {
+	case c.stop <- true:
+	case <-c.gone:
+	}
+}
+
+func (c *Client) disconnected() {
+	c.goneOnce.Do(func() { close(c.gone) })
 }
 
 // readPump pumps messages from the websocket connection to the hub.
@@ -89,6 +127,10 @@ type Client struct {
 func (c *Client) readPump() {
 	defer func() {
 		c.conn.Close()
+		c.disconnected()
+		for hub := range c.hubs {
+			hub.Unregister(c)
+		}
 	}()
 	c.conn.SetReadLimit(maxMessageSize)
 	c.conn.SetReadDeadline(time.Now().Add(pongWait))
@@ -106,10 +148,10 @@ func (c *Client) readPump() {
 		if gameErr.code != "" {
 			errorMessage, err := NewSendError(gameErr)
 			if err != nil {
-				c.send <- []byte(fmt.Sprint(err))
+				c.deliver([]byte(fmt.Sprint(err)))
 				return
 			}
-			c.send <- errorMessage
+			c.deliver(errorMessage)
 		}
 	}
 }
@@ -124,6 +166,7 @@ func (c *Client) writePump() {
 	defer func() {
 		ticker.Stop()
 		c.conn.Close()
+		c.disconnected()
 	}()
 	for {
 		select {
@@ -149,6 +192,8 @@ func (c *Client) writePump() {
 			}
 		case <-c.stop:
 			return
+		case <-c.gone:
+			return
 		}
 	}
 }
@@ -160,11 +205,7 @@ func ServeWs(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		return
 	}
-	client := &Client{
-		conn: conn,
-		send: make(chan []byte, 256),
-		stop: make(chan bool),
-	}
+	client := newClient(conn)
 	// Allow collection of memory referenced by the caller by doing all work in
 	// new goroutines.
 	go client.writePump()

@@ -103,5 +103,11 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if media.data == nil {
+		if media.data, err = s.store.media(room.code, r.PathValue("id")); err != nil {
+			notFound(w, r, err)
+			return
+		}
+	}
 	media.serve(w, r)
 }

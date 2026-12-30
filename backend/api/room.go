@@ -68,14 +68,29 @@ func (p *RegisteredClient) pingInterval() error {
 				return fmt.Errorf(" %w", err)
 			}
 			if p.client.send != nil {
-				p.client.send <- message
+				p.client.deliver(message)
 			}
 		// Stop ping interval when client stops
 		case <-p.client.stop:
 			log.Println("Stop ping via channel", p.id)
 			return nil
+		case <-p.client.gone:
+			return nil
 		}
 	}
+}
+
+// lastActivity reads the stored room, because the sqlite store never updates r.Game.
+// It returns false when this room is no longer the stored one.
+func (r *room) lastActivity() (int64, bool) {
+	current, storeError := store.getRoom(nil, r.Game.Room)
+	if storeError.code == ROOM_NOT_FOUND {
+		return 0, false
+	}
+	if storeError.code != "" {
+		return r.Game.Tick, true
+	}
+	return current.Game.Tick, current.Hub == r.Hub
 }
 
 func (r *room) gameTimeout() error {
@@ -87,7 +102,12 @@ func (r *room) gameTimeout() error {
 		case <-ticker.C:
 			timeout := time.Duration(cfg.roomTimeoutSeconds) * time.Second
 			timeoutAgo := time.Now().UTC().Add(-timeout).UnixMilli()
-			if r.Game.Tick > 0 && r.Game.Tick < timeoutAgo {
+			tick, stored := r.lastActivity()
+			if !stored {
+				r.Hub.Stop()
+				return nil
+			}
+			if tick > 0 && tick < timeoutAgo {
 				log.Println("clearing room, no activity for", cfg.roomTimeoutSeconds, "seconds:", r.Game.Room)
 				message, err := NewSendQuit()
 				if err != nil {
@@ -102,6 +122,7 @@ func (r *room) gameTimeout() error {
 				store.deleteLogo(r.Game.Room)
 				store.deleteTitleMusic(r.Game.Room)
 				store.deleteRoom(r.Game.Room)
+				r.Hub.Stop()
 				return nil
 			}
 		// If host quits, remove loop

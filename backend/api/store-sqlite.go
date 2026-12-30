@@ -64,7 +64,8 @@ func (s *SQLiteStore) getRoom(client *Client, roomCode string) (room, GameError)
 	defer s.mu.Unlock()
 	var foundRoomDB Room
 
-	if err := s.db.Where("room_code = ?", roomCode).First(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+	// This runs on every event, so leave the uploads on disk.
+	if err := s.db.Omit("room_icon", "title_music").Where("room_code = ?", roomCode).First(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return room{}, GameError{code: ROOM_NOT_FOUND}
 	}
 	_, ok := s.rooms[roomCode]
@@ -104,7 +105,7 @@ func (s *SQLiteStore) writeRoom(roomCode string, room room) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	if err := s.db.Where("room_code = ?", roomCode).First(&Room{}).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := s.db.Select("id").Where("room_code = ?", roomCode).First(&Room{}).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		newRoom := Room{
 			RoomCode:     roomCode,
 			HostPassword: room.HostPassword,
@@ -135,7 +136,7 @@ func (s *SQLiteStore) saveLogo(roomCode string, logo []byte) GameError {
 func (s *SQLiteStore) loadLogo(roomCode string) ([]byte, GameError) {
 	var foundRoomDB Room
 
-	if err := s.db.Where("room_code = ?", roomCode).First(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := s.db.Select("room_icon").Where("room_code = ?", roomCode).Take(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, GameError{code: SERVER_ERROR, message: "logo not found"}
 	}
 	return foundRoomDB.RoomIcon, GameError{}
@@ -161,7 +162,7 @@ func (s *SQLiteStore) saveTitleMusic(roomCode string, audio []byte) GameError {
 func (s *SQLiteStore) loadTitleMusic(roomCode string) ([]byte, GameError) {
 	var foundRoomDB Room
 
-	if err := s.db.Where("room_code = ?", roomCode).First(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := s.db.Select("title_music").Where("room_code = ?", roomCode).Take(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, GameError{code: SERVER_ERROR, message: "title music not found"}
 	}
 	if len(foundRoomDB.TitleMusic) == 0 {

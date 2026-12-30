@@ -48,6 +48,17 @@ func (h *Hub) Broadcast(message []byte) {
 func (h *Hub) Register(client *Client) {
 	select {
 	case h.register <- client:
+		if client != nil && client.hubs != nil {
+			client.hubs[h] = true
+		}
+	case <-h.done:
+	}
+}
+
+// Unregister removes a client from the hub, or does nothing if the hub has stopped.
+func (h *Hub) Unregister(client *Client) {
+	select {
+	case h.unregister <- client:
 	case <-h.done:
 	}
 }

@@ -49,8 +49,8 @@ func quitPlayer(room *room, client *Client, event *Event) error {
 		return fmt.Errorf(" %w", err)
 	}
 	if playerClient != nil {
-		playerClient.client.send <- message
-		playerClient.client.stop <- true
+		playerClient.client.deliver(message)
+		playerClient.client.halt()
 	}
 	if dataErr != nil {
 		return fmt.Errorf(" %w", dataErr)
@@ -119,7 +119,7 @@ func JoinRoom(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	s.writeRoom(event.Room, room)
 	return GameError{}
 }
@@ -153,7 +153,7 @@ func HostRoom(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	s.writeRoom(newRoomCode, initRoom)
 	return GameError{}
 }
@@ -164,7 +164,7 @@ func getBackInHost(client *Client, room room, roomCode string, playerID string, 
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	return GameError{}
 }
 
@@ -191,11 +191,11 @@ func getBackInPlayer(client *Client, room room, roomCode string, playerID string
 	}
 
 	room.Hub.Register(client)
-	client.send <- message
+	client.deliver(message)
 
 	if ok {
 		if playerClient.client.stop != nil {
-			playerClient.client.stop <- true
+			playerClient.client.halt()
 		}
 	}
 	go nextPlayerClient.pingInterval()
