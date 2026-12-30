@@ -148,6 +148,9 @@ func AdminListRooms() ([]AdminRoomSummary, GameError) {
 	rooms := make([]AdminRoomSummary, 0, len(roomCodes))
 	for _, roomCode := range roomCodes {
 		foundRoom, storeError := store.getRoom(nil, roomCode)
+		if storeError.code == ROOM_NOT_FOUND {
+			continue
+		}
 		if storeError.code != "" {
 			return nil, storeError
 		}
@@ -176,7 +179,11 @@ func AdminEndAllRooms() (int, GameError) {
 
 	ended := 0
 	for _, roomCode := range roomCodes {
-		if gameError := AdminEndRoom(roomCode); gameError.code != "" {
+		gameError := AdminEndRoom(roomCode)
+		if gameError.code == ROOM_NOT_FOUND {
+			continue
+		}
+		if gameError.code != "" {
 			return ended, gameError
 		}
 		ended++
@@ -191,6 +198,9 @@ func AdminReconnectRooms() (int, GameError) {
 
 	for _, roomCode := range roomCodes {
 		foundRoom, storeError := store.getRoom(nil, roomCode)
+		if storeError.code == ROOM_NOT_FOUND {
+			continue
+		}
 		if storeError.code != "" {
 			return sent, storeError
 		}

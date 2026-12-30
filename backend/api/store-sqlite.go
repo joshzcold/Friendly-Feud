@@ -12,6 +12,7 @@ import (
 	"gorm.io/datatypes"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SQLiteStore struct {
@@ -36,7 +37,10 @@ func NewSQLiteStore() (*SQLiteStore, GameError) {
 		storePath = envPath
 	}
 	log.Println("Using sqlite store path", storePath)
-	db, err := gorm.Open(sqlite.Open(storePath), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open(storePath), &gorm.Config{
+		// SQLite compares timestamps as text, so they must share one time zone.
+		NowFunc: func() time.Time { return time.Now().UTC() },
+	})
 	if err != nil {
 		return &SQLiteStore{}, GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
@@ -123,7 +127,10 @@ func (s *SQLiteStore) deleteRoom(roomCode string) GameError {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	log.Println("Try to delete room", roomCode)
-	s.db.Unscoped().Where("room_code = ?", roomCode).Delete(&Room{})
+	if err := s.db.Unscoped().Where("room_code = ?", roomCode).Delete(&Room{}).Error; err != nil {
+		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
+	}
+	delete(s.rooms, roomCode)
 	return GameError{}
 }
 
@@ -189,7 +196,20 @@ func (s *SQLiteStore) sweepStaleRooms() {
 func (s *SQLiteStore) deleteStaleRooms() {
 	timeout := time.Duration(cfg.roomTimeoutSeconds) * time.Second
 	cutoff := time.Now().UTC().Add(-timeout)
-	result := s.db.Unscoped().Where("updated_at < ?", cutoff).Delete(&Room{})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var swept []Room
+	result := s.db.Unscoped().
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: "room_code"}}}).
+		Where("updated_at < ?", cutoff).
+		Delete(&swept)
+	if result.Error != nil {
+		log.Println("Failed to sweep stale rooms", result.Error)
+		return
+	}
+	for _, staleRoom := range swept {
+		delete(s.rooms, staleRoom.RoomCode)
+	}
 	if result.RowsAffected > 0 {
 		log.Println("Swept", result.RowsAffected, "stale rooms older than", cutoff)
 	}
