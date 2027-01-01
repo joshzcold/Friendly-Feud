@@ -309,6 +309,37 @@ func TestRoomCodesInUseElsewhereAreAvoided(t *testing.T) {
 	}
 }
 
+func TestActivePlayerCountFollowsConnections(t *testing.T) {
+	server := NewServer(Config{RoomTimeout: time.Hour})
+	mux := http.NewServeMux()
+	server.Register(mux)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	count := func(want int) {
+		t.Helper()
+		for deadline := time.Now().Add(2 * time.Second); server.ActivePlayerCount() != want; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("expected %d active players, got %d", want, server.ActivePlayerCount())
+			}
+		}
+	}
+
+	hostConn := dial(t, ts.URL)
+	hostConn.send(map[string]any{"action": "host_room", "game": "wheel"})
+	code := hostConn.until(action("session"))["room"]
+	count(0)
+	guests := []client{dial(t, ts.URL), dial(t, ts.URL)}
+	for _, guest := range guests {
+		guest.send(map[string]any{"action": "join_room", "room": code, "name": "Ann"})
+		guest.until(action("session"))
+	}
+	count(2)
+	guests[0].ws.Close()
+	count(1)
+	hostConn.send(map[string]any{"action": "quit"})
+	count(0)
+}
+
 func TestJoiningAgainReturnsToTheSeat(t *testing.T) {
 	server := NewServer(Config{RoomTimeout: time.Hour})
 	mux := http.NewServeMux()

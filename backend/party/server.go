@@ -265,6 +265,23 @@ func (s *Server) HasRoom(code string) bool {
 	return found
 }
 
+// ActivePlayerCount is the number of players connected to party rooms.
+func (s *Server) ActivePlayerCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+	for _, room := range s.rooms {
+		room.mu.Lock()
+		for _, p := range room.table.Players {
+			if p.Connected {
+				count++
+			}
+		}
+		room.mu.Unlock()
+	}
+	return count
+}
+
 // findRoom opens a saved room if needed. It only returns errNoRoom when the room is really gone,
 // because browsers forget their seat after that.
 func (s *Server) findRoom(code string) (*Room, error) {

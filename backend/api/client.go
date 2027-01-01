@@ -117,6 +117,8 @@ func (c *Client) halt() {
 
 func (c *Client) disconnected() {
 	c.goneOnce.Do(func() { close(c.gone) })
+	// Not inside Do: a join can still be handled after writePump ends, and readPump calls this last.
+	activePlayers.Delete(c)
 }
 
 // readPump pumps messages from the websocket connection to the hub.

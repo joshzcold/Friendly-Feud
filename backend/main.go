@@ -102,6 +102,11 @@ func main() {
 	})
 	api.RoomCodeTaken = partyServer.HasRoom
 	partyServer.Register(http.DefaultServeMux)
+	http.HandleFunc("GET /api/active-players", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(map[string]int{"activePlayers": api.ActivePlayerCount() + partyServer.ActivePlayerCount()})
+	})
 	go func() {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
