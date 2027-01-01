@@ -45,6 +45,13 @@ function forgetSession(token: unknown) {
   }
 }
 
+/** Adds the seat this browser already has in the room, so that joining again does not take a second one. */
+function withSeat(message: Message): Message {
+  const kept = readSession("localStorage");
+  if (message.action !== "join_room" || kept?.role !== "player" || kept.room !== message.room) return message;
+  return { ...message, id: kept.id, token: kept.token };
+}
+
 const lastRoom = () => readSession("localStorage")?.room ?? "";
 
 export function useParty() {
@@ -74,7 +81,7 @@ export function useParty() {
 
     ws.onopen = () => {
       setConnected(true);
-      ws.send(JSON.stringify(message));
+      ws.send(JSON.stringify(withSeat(message)));
     };
     ws.onmessage = (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data);

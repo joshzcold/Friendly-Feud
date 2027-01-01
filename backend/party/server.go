@@ -473,6 +473,11 @@ func (s *Server) enter(c *conn, in inbound) error {
 	case "watch_room":
 		room.attach(c, Actor{Role: RoleBoard}, "")
 	case "join_room":
+		// Someone who joins again from the same browser gets their seat and points back.
+		if player := room.table.player(in.ID); player != nil && sameToken(in.Token, player.token) {
+			room.attach(c, Actor{Role: RolePlayer, ID: player.ID}, player.token)
+			return nil
+		}
 		name := strings.TrimSpace(in.Name)
 		if name == "" || len([]rune(name)) > maxNameLength {
 			return errBadInput

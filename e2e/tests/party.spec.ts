@@ -63,11 +63,27 @@ test("home: a player who closed the tab returns to their seat", async ({ browser
   await expect(back.locator("main li").first()).toContainText("100");
   await expect(host.getByTitle("Ann 2")).toHaveCount(0);
 
+  await back.close();
+  const typed = await context.newPage();
+  await typed.goto("/");
+  await typed.locator("#playerNameInput").fill("Ann");
+  await typed.locator("#roomCodeInput").fill(room);
+  await typed.locator("#joinRoomButton").click();
+  await expect(typed.locator("main li").first()).toContainText("100");
+  await expect(host.getByTitle("Ann 2")).toHaveCount(0);
+
+  const namesake = await (await browser.newContext()).newPage();
+  await namesake.goto("/");
+  await namesake.locator("#playerNameInput").fill("Ann");
+  await namesake.locator("#roomCodeInput").fill(room);
+  await namesake.locator("#joinRoomButton").click();
+  await expect(host.getByTitle("Ann 2")).toBeVisible();
+
   const late = await context.newPage();
   await late.goto("/");
   host.once("dialog", (dialog) => dialog.accept());
   await host.locator("#partyQuit").click();
-  await expect(back.locator("#partyJoin")).toBeVisible();
+  await expect(typed.locator("#partyJoin")).toBeVisible();
   await late.reload();
   await expect(late.locator("#joinRoomButton")).toBeVisible();
   await expect(late.locator("#partyReturn")).toHaveCount(0);
