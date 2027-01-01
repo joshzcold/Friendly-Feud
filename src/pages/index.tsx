@@ -56,7 +56,7 @@ export default function Home() {
   const ws = useRef<WebSocket | null>(null);
   const joining = useRef<{ room: string; name: string } | null>(null);
   const { push } = useRouter();
-  const { state: partyState, enter: enterParty } = useParty();
+  const { state: partyState, previousRoom: previousPartyRoom, enter: enterParty, resume: resumeParty } = useParty();
   const inParty = partyState !== null;
 
   // The seat is saved in the browser, so the party page picks it up from there.
@@ -317,6 +317,8 @@ export default function Home() {
               setPlayerName={setPlayerName}
               playerName={playerName}
               joinRoom={joinRoom}
+              previousPartyRoom={previousPartyRoom}
+              returnToParty={() => resumeParty(true)}
               hostRoom={hostRoom}
             />
           </div>

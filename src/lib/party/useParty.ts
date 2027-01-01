@@ -51,11 +51,14 @@ export function useParty() {
   const { t } = useTranslation();
   const [state, setState] = useState<PartyState | null>(null);
   const [connected, setConnected] = useState(true);
-  const [previousRoom, setPreviousRoom] = useState(lastRoom);
+  const [previousRoom, setPreviousRoom] = useState("");
   const socket = useRef<WebSocket | null>(null);
   const rejoin = useRef<Message | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const translate = useRef(t);
+
+  // Pages are prerendered without storage, so the room can only show up after the first render.
+  useEffect(() => setPreviousRoom(lastRoom()), []);
 
   useEffect(() => {
     translate.current = t;

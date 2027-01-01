@@ -43,6 +43,36 @@ test("home: the join form also opens party rooms", async ({ browser }) => {
   await expect(ann.locator("#wheelSpin")).toBeEnabled();
 });
 
+test("home: a player who closed the tab returns to their seat", async ({ browser }) => {
+  const { host, players, room } = await openRoom(browser, "wheel", ["Ann"]);
+  const [ann] = players;
+  await host.getByRole("button", { name: "Give 100 points to Ann" }).click();
+  await expect(ann.locator("main li").first()).toContainText("100");
+  const context = ann.context();
+  await ann.close();
+
+  const back = await context.newPage();
+  const mismatches: string[] = [];
+  back.on("pageerror", (error) => mismatches.push(error.message));
+  await back.goto("/");
+  await expect(back.locator("#partyReturn")).toContainText(room);
+  expect(mismatches).toEqual([]);
+  await back.locator("#partyReturn").click();
+  await expect(back.locator("#partyLeave")).toBeVisible();
+  await expect(back).toHaveURL("/party");
+  await expect(back.locator("main li").first()).toContainText("100");
+  await expect(host.getByTitle("Ann 2")).toHaveCount(0);
+
+  const late = await context.newPage();
+  await late.goto("/");
+  host.once("dialog", (dialog) => dialog.accept());
+  await host.locator("#partyQuit").click();
+  await expect(back.locator("#partyJoin")).toBeVisible();
+  await late.reload();
+  await expect(late.locator("#joinRoomButton")).toBeVisible();
+  await expect(late.locator("#partyReturn")).toHaveCount(0);
+});
+
 test("wheel: a player spins and solves the phrase", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "wheel", ["Ann"]);
   const [ann] = players;
