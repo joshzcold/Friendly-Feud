@@ -242,6 +242,24 @@ test("price: the host can hide the price from themselves until the reveal", asyn
   await expect(host.locator("#secretPrice")).toContainText("$");
 });
 
+test("wheel: the host can hide the phrase from themselves until the round is over", async ({ browser }) => {
+  const { host } = await openRoom(browser, "wheel", []);
+  await host.locator("#hidePhrase").click();
+  await expect(host.locator("#hidePhrase")).toBeChecked();
+  await host.locator("#partyStart").click();
+  await expect(host.locator("#wheelSpin")).toBeVisible();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.reload();
+  await expect(host.locator("#hidePhrase")).toBeChecked();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.locator("#hidePhrase").click();
+  const answer = await host.locator("#wheelAnswer").innerText();
+  await host.locator("#hidePhrase").click();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.getByRole("button", { name: "Reveal phrase" }).click();
+  await expect(host.locator("#wheelPhrase")).toHaveText(answer.replaceAll(" ", ""), { ignoreCase: true });
+});
+
 test("quarry: the game screen follows the host even before anyone joins", async ({ browser }) => {
   const { host, board, room } = await openRoom(browser, "quarry", []);
   await expect(host.locator("#partyScreen")).toContainText("Title Screen");

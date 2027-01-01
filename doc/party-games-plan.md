@@ -53,6 +53,7 @@ stand out. Use the theme colors from `tailwind.config.js` so every theme keeps w
 also has double, slip (lose the turn) and spill (lose the round's points). Solving banks the round's points plus a bonus.
 Players spin by stopping a power bar on their phone. The power decides how far the wheel turns from where it rests, and
 a quarter of the spins slip by one wedge. The bar does not show which wedge a power would reach. The host's own spin button is random, for an empty room or a stuck player.
+The host can hide the phrase from their own console until the round is over, so they can play along.
 
 **The Price is Close**: everyone locks in a guess at the same time. Points scale with how close the guess is, and
 twice the price counts the same as half of it. Landing within 2%, or within a dollar from $10 up, earns a bonus. Prices and guesses are rounded up to the nearest dollar.

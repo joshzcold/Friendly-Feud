@@ -547,6 +547,30 @@ func TestPriceCanBeHiddenFromTheHost(t *testing.T) {
 	}
 }
 
+func TestPhraseCanBeHiddenFromTheHost(t *testing.T) {
+	table := seats("a")
+	w := &wheel{}
+	pack := []byte(`{"puzzles":[{"hint":"Food","phrase":"Lemon pie"}]}`)
+	must(t, w.Load(pack))
+	hide := func(hidden bool) json.RawMessage { return raw(map[string]bool{"hidden": hidden}) }
+	rejects(t, w.Apply(table, player("a"), "hide_phrase", hide(true)))
+	must(t, w.Apply(table, host, "hide_phrase", hide(true)))
+	must(t, w.Load(pack))
+	must(t, w.Apply(table, host, "next", nil))
+	if v := viewText(w, table, host); strings.Contains(v, "Lemon") {
+		t.Fatal("phrase reached the host: " + v)
+	}
+	must(t, w.Apply(table, host, "hide_phrase", hide(false)))
+	if !strings.Contains(viewText(w, table, host), "Lemon pie") {
+		t.Fatal("the host should see the phrase again")
+	}
+	must(t, w.Apply(table, host, "hide_phrase", hide(true)))
+	must(t, w.Apply(table, host, "reveal", nil))
+	if strings.Contains(viewText(w, table, host), `"hidden":true`) {
+		t.Fatal("the reveal should show every letter to the host")
+	}
+}
+
 func TestWheelPowerDecidesTheWedge(t *testing.T) {
 	table := seats("a")
 	for power := 1; power <= maxSpinPower; power++ {

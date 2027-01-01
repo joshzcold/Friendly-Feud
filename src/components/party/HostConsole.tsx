@@ -12,6 +12,7 @@ import { PartyState, SendMove } from "@/types/party";
 import {
   Dices,
   Download,
+  EyeOff,
   FolderOpen,
   LogOut,
   Minus,
@@ -86,6 +87,19 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
     }
     input.value = "";
   };
+
+  const hideFromMe = (id: string, action: string, label: string) => (
+    <label className="flex cursor-pointer flex-row items-center gap-3 text-foreground">
+      <input
+        id={id}
+        type="checkbox"
+        className="size-5 shrink-0 cursor-pointer rounded accent-primary-700"
+        checked={"hideFromHost" in view && Boolean(view.hideFromHost)}
+        onChange={(e) => move(action, { hidden: e.target.checked })}
+      />
+      {label}
+    </label>
+  );
 
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -178,16 +192,14 @@ export default function HostConsole({ state, move, send }: HostConsoleProps) {
                     </ControlButton>
                   ))}
               </div>
-              <label className="mt-3 flex cursor-pointer flex-row items-center gap-3 text-foreground">
-                <input
-                  id="hidePrice"
-                  type="checkbox"
-                  className="size-5 shrink-0 cursor-pointer rounded accent-primary-700"
-                  checked={Boolean(state.view.hideFromHost)}
-                  onChange={(e) => move("hide_price", { hidden: e.target.checked })}
-                />
-                {t("Hide the price from me until the reveal")}
-              </label>
+              <div className="mt-3">
+                {hideFromMe("hidePrice", "hide_price", t("Hide the price from me until the reveal"))}
+              </div>
+            </Panel>
+          )}
+          {state.game === "wheel" && (
+            <Panel icon={<EyeOff size={20} />} title={t("Phrase")}>
+              {hideFromMe("hidePhrase", "hide_phrase", t("Hide the phrase from me until the round is over"))}
             </Panel>
           )}
           <Panel
