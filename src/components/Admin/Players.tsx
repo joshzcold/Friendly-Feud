@@ -1,38 +1,29 @@
 import PlayerAvatar from "@/components/Avatar/PlayerAvatar";
 import { avatarsEnabled } from "@/lib/avatars";
 import { getTeamDisplayName } from "@/lib/utils";
-import { Avatar, Game } from "@/src/types/game";
+import { Avatar, Game, WSEvent } from "@/src/types/game";
 import { Eye, EyeOff, UserX } from "lucide-react";
-import { Dispatch, RefObject, SetStateAction, useContext } from "react";
+import { Dispatch, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
-import { GameContext } from "../../pages";
 
 interface PlayerActionButtonsProps {
   player: Player;
   game: Game;
   setGame: Dispatch<SetStateAction<Game | null>>;
+  send: (data: WSEvent) => void;
   ws: RefObject<WebSocket>;
   room: string;
   teamNumber: number;
   index: number;
 }
 
-function PlayerActionButtons({ player, game, setGame, ws, room, teamNumber, index }: PlayerActionButtonsProps) {
+function PlayerActionButtons({ player, game, setGame, send, ws, room, teamNumber, index }: PlayerActionButtonsProps) {
   const { t } = useTranslation();
-  const { hostPassword } = useContext(GameContext);
-
   const toggleVisibility = () => {
     game.registeredPlayers[player.id].hidden = !game.registeredPlayers[player.id].hidden;
     // @ts-expect-error: need a better way to update these values
     setGame((prev) => ({ ...prev }));
-    ws.current.send(
-      JSON.stringify({
-        action: "data",
-        data: game,
-        room,
-        hostPassword,
-      })
-    );
+    send({ action: "data", data: game });
   };
 
   const removePlayer = () => {
@@ -81,11 +72,12 @@ interface TeamSectionProps {
   teamNumber: number;
   game: Game;
   setGame: Dispatch<SetStateAction<Game | null>>;
+  send: (data: WSEvent) => void;
   ws: RefObject<WebSocket>;
   room: string;
 }
 
-function TeamSection({ team, teamNumber, game, setGame, ws, room }: TeamSectionProps) {
+function TeamSection({ team, teamNumber, game, setGame, send, ws, room }: TeamSectionProps) {
   const { t } = useTranslation();
   if (team.length === 0) {
     return <p className="px-1 text-sm italic text-foreground opacity-60">{t("No players yet")}</p>;
@@ -105,6 +97,7 @@ function TeamSection({ team, teamNumber, game, setGame, ws, room }: TeamSectionP
             player={player}
             game={game}
             setGame={setGame}
+            send={send}
             ws={ws}
             room={room}
             teamNumber={teamNumber}
@@ -119,6 +112,7 @@ function TeamSection({ team, teamNumber, game, setGame, ws, room }: TeamSectionP
 interface PlayersProps {
   game: Game;
   setGame: Dispatch<SetStateAction<Game | null>>;
+  send: (data: WSEvent) => void;
   ws: RefObject<WebSocket>;
   room: string;
 }
@@ -130,7 +124,7 @@ interface Player {
   avatar?: Avatar | null;
 }
 
-export default function Players({ game, setGame, ws, room }: PlayersProps) {
+export default function Players({ game, setGame, send, ws, room }: PlayersProps) {
   const { t } = useTranslation();
   const teams: Player[][] = [[], []];
   Object.entries(game.registeredPlayers || []).forEach(([id, player]) => {
@@ -152,6 +146,7 @@ export default function Players({ game, setGame, ws, room }: PlayersProps) {
             teamNumber={teamIndex + 1}
             game={game}
             setGame={setGame}
+            send={send}
             ws={ws}
             room={room}
           />

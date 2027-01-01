@@ -36,7 +36,10 @@ func NewSQLiteStore() (*SQLiteStore, GameError) {
 		storePath = envPath
 	}
 	log.Println("Using sqlite store path", storePath)
-	db, err := gorm.Open(sqlite.Open(storePath), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open(storePath), &gorm.Config{
+		// sqlite compares times as text, so they all have to be in the same time zone.
+		NowFunc: func() time.Time { return time.Now().UTC() },
+	})
 	if err != nil {
 		return &SQLiteStore{}, GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
@@ -87,6 +90,7 @@ func (s *SQLiteStore) getRoom(client *Client, roomCode string) (room, GameError)
 		roomConnections: roomConnections{
 			Hub:               foundRoom.Hub,
 			mu:                foundRoom.mu,
+			events:            foundRoom.events,
 			registeredClients: foundRoom.registeredClients,
 		},
 	}

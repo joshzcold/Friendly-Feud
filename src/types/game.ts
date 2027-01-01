@@ -8,10 +8,7 @@ export interface Avatar {
 }
 
 export interface RegisteredPlayer {
-  start: Date;
-  latencies: number[];
   team: number | null;
-  latency: number;
   name: string;
   hidden: boolean;
   avatar?: Avatar | null;
@@ -81,6 +78,8 @@ export interface WSEvent {
   team?: number;
   mimetype?: string;
   avatar?: Avatar;
+  /** Id of a change to the game by the host, which the server sends back with the result. */
+  change?: string;
 
   // on WSAction.CHANGE_LANG we get a list of game files back
   // from the server to select for the user.

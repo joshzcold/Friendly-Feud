@@ -7,6 +7,8 @@ import (
 type sendData struct {
 	Action string `json:"action"`
 	Data   *game  `json:"data"`
+	// Tells the host which of its changes this is the answer to
+	Change string `json:"change,omitempty"`
 }
 
 func NewSendData(newGameData *game) ([]byte, error) {

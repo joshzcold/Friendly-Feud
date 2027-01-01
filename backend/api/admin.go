@@ -147,11 +147,14 @@ func AdminListRooms() ([]AdminRoomSummary, GameError) {
 
 	rooms := make([]AdminRoomSummary, 0, len(roomCodes))
 	for _, roomCode := range roomCodes {
+		unlock := lockRoom(nil, roomCode)
 		foundRoom, storeError := store.getRoom(nil, roomCode)
 		if storeError.code != "" {
+			unlock()
 			return nil, storeError
 		}
 		rooms = append(rooms, adminRoomSummary(foundRoom))
+		unlock()
 	}
 
 	return rooms, GameError{}
@@ -162,6 +165,7 @@ func AdminEndRoom(roomCode string) GameError {
 		return GameError{code: PARSE_ERROR, message: "room code is required"}
 	}
 
+	defer lockRoom(nil, roomCode)()
 	foundRoom, storeError := store.getRoom(nil, roomCode)
 	if storeError.code != "" {
 		return storeError
@@ -190,12 +194,15 @@ func AdminReconnectRooms() (int, GameError) {
 	sent := 0
 
 	for _, roomCode := range roomCodes {
+		unlock := lockRoom(nil, roomCode)
 		foundRoom, storeError := store.getRoom(nil, roomCode)
 		if storeError.code != "" {
+			unlock()
 			return sent, storeError
 		}
 
 		message, err := NewSendData(foundRoom.Game)
+		unlock()
 		if err != nil {
 			return sent, GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 		}

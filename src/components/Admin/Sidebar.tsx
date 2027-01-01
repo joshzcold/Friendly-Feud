@@ -73,7 +73,7 @@ export default function Sidebar({
         icon={<Users size={20} />}
       >
         <div className="max-h-80 overflow-y-auto">
-          <Players game={game} setGame={setGame} ws={ws} room={room} />
+          <Players game={game} setGame={setGame} send={send} ws={ws} room={room} />
         </div>
       </Panel>
 

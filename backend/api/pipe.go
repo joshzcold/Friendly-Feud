@@ -4,9 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 )
 
 type Event struct {
+	// When the message arrived, because events can wait for their turn
+	received time.Time
+
 	// Main decider in function
 	Action string `json:"action"`
 
@@ -25,6 +30,7 @@ type Event struct {
 	Team         *int    `json:"team"`
 	MimeType     string  `json:"mimetype"`
 	Avatar       *avatar `json:"avatar"`
+	Change       string  `json:"change"`
 }
 
 type ActionFunc func(*Client, *Event) GameError
@@ -72,12 +78,22 @@ func parseEvent(message []byte) (*Event, error) {
 }
 
 func EventPipe(client *Client, message []byte) GameError {
+	received := time.Now()
 	event, err := parseEvent(message)
 	if err != nil {
 		return GameError{code: PARSE_ERROR, message: fmt.Sprint(err)}
 	}
+	event.received = received
 	if event.Action != "" {
-		if event.Action != "pong" && event.Action != "buzz" {
+		code := event.Room
+		switch event.Action {
+		case "get_back_in", "game_window":
+			code, _, _ = strings.Cut(event.Session, ":")
+		}
+		defer lockRoom(client, code)()
+		switch event.Action {
+		case "pong", "buzz", "get_back_in", "game_window":
+		default:
 			setTick(client, event)
 		}
 		action, ok := recieveActions[event.Action]

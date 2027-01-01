@@ -37,10 +37,9 @@ test("starts and decreases timer", async () => {
     .toBeGreaterThan(0);
   const initialTimerNum = parseInt(await gamePage.finalRoundTimerValue.innerText());
   await adminPage.startTimerButton.click();
-  await spectator.page.waitForTimeout(1000);
-
-  const postStartTimerNum = parseInt(await gamePage.finalRoundTimerValue.innerText());
-  expect(postStartTimerNum).toBeLessThan(initialTimerNum);
+  await expect
+    .poll(async () => parseInt(await gamePage.finalRoundTimerValue.innerText()))
+    .toBeLessThan(initialTimerNum);
 });
 
 test("stops timer", async () => {

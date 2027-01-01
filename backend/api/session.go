@@ -203,6 +203,7 @@ func getBackInPlayer(client *Client, room room, roomCode string, playerID string
 	client.deliver(message)
 
 	if ok {
+		nextPlayerClient.latencies = playerClient.latencies
 		if playerClient.client.stop != nil {
 			playerClient.client.halt()
 		}
