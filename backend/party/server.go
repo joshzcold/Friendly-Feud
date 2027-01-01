@@ -39,7 +39,8 @@ type Config struct {
 	RoomTimeout    time.Duration
 	CheckOrigin    func(*http.Request) bool
 	CreationPaused func() bool
-	DB             *gorm.DB // where rooms are saved, or nil to keep them in memory only
+	CodeTaken      func(string) bool // codes of rooms elsewhere, because one join form serves both
+	DB             *gorm.DB          // where rooms are saved, or nil to keep them in memory only
 }
 
 type Server struct {
@@ -237,7 +238,7 @@ func (s *Server) pickCode(room *Room) error {
 		if err != nil {
 			return err
 		}
-		if !found {
+		if !found && (s.cfg.CodeTaken == nil || !s.cfg.CodeTaken(room.code)) {
 			return nil
 		}
 	}
@@ -256,6 +257,12 @@ func (s *Server) lookUp(code string) (bool, error) {
 		return false, errServerFull
 	}
 	return saved, nil
+}
+
+// HasRoom lets other room servers avoid the codes in use here.
+func (s *Server) HasRoom(code string) bool {
+	found, _ := s.lookUp(code)
+	return found
 }
 
 // findRoom opens a saved room if needed. It only returns errNoRoom when the room is really gone,
@@ -466,6 +473,11 @@ func (s *Server) enter(c *conn, in inbound) error {
 	case "watch_room":
 		room.attach(c, Actor{Role: RoleBoard}, "")
 	case "join_room":
+		// Someone who joins again from the same browser gets their seat and points back.
+		if player := room.table.player(in.ID); player != nil && sameToken(in.Token, player.token) {
+			room.attach(c, Actor{Role: RolePlayer, ID: player.ID}, player.token)
+			return nil
+		}
 		name := strings.TrimSpace(in.Name)
 		if name == "" || len([]rune(name)) > maxNameLength {
 			return errBadInput

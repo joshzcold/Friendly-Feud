@@ -66,6 +66,8 @@ func (s *SQLiteStore) getRoom(client *Client, roomCode string) (room, GameError)
 
 	if err := s.db.Where("room_code = ?", roomCode).First(&foundRoomDB).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return room{}, GameError{code: ROOM_NOT_FOUND}
+	} else if err != nil {
+		return room{}, GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
 	_, ok := s.rooms[roomCode]
 
