@@ -59,7 +59,7 @@ export default function Home() {
   const { state: partyState, previousRoom: previousPartyRoom, enter: enterParty, resume: resumeParty } = useParty();
   const inParty = partyState !== null;
 
-  // The seat is saved in the browser, so the party page picks it up from there.
+  // The party page picks up the seat that useParty saved.
   useEffect(() => {
     if (inParty) push("/party");
   }, [inParty, push]);

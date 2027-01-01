@@ -14,11 +14,14 @@ type Message = Record<string, unknown> & { action: string };
 type StorageName = "sessionStorage" | "localStorage";
 
 // Merely reading window.localStorage throws when the browser blocks site data, so every access is guarded.
+// The seat is then kept here, which lasts from the home page to the party page but not through a reload.
+const unsaved: Partial<Record<StorageName, PartySession | null>> = {};
+
 function readSession(storage: StorageName): PartySession | null {
   try {
     return JSON.parse(window[storage].getItem(SESSION_KEY) ?? "null");
   } catch {
-    return null;
+    return unsaved[storage] ?? null;
   }
 }
 
@@ -27,7 +30,7 @@ function writeSession(storage: StorageName, session: PartySession | null) {
     if (session) window[storage].setItem(SESSION_KEY, JSON.stringify(session));
     else window[storage].removeItem(SESSION_KEY);
   } catch {
-    // The game still works without storage, it just cannot be resumed after a reload.
+    unsaved[storage] = session;
   }
 }
 
@@ -105,6 +108,11 @@ export function useParty() {
           setPreviousRoom(lastRoom());
           rejoin.current = null;
           setState(null);
+        }
+        if (!rejoin.current) {
+          // Nobody got into a room, so there is nothing to keep the connection open for.
+          socket.current = null;
+          ws.close();
         }
       }
     };

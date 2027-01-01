@@ -30,7 +30,10 @@ test("home: the join form also opens party rooms", async ({ browser }) => {
   await ann.goto("/");
   await ann.locator("#playerNameInput").fill("Ann");
   await ann.locator("#roomCodeInput").fill("1234");
+  const opened = ann.waitForEvent("websocket", (socket) => socket.url().endsWith("/api/party/ws"));
   await ann.locator("#joinRoomButton").click();
+  const attempt = await opened;
+  await expect.poll(() => attempt.isClosed()).toBe(true);
   await expect(ann.getByText("Room not found")).toHaveCount(1);
   await expect(ann).toHaveURL("/");
 
@@ -252,8 +255,7 @@ test("lobby: a new tab returns to the host seat, and a closed room is forgotten"
   await expect(late.locator("#partyReturn")).toHaveCount(0);
 });
 
-test("lobby: works when the browser blocks storage", async ({ browser }) => {
-  const page = await (await browser.newContext()).newPage();
+async function blockStorage(page: Page) {
   await page.addInitScript(() => {
     for (const name of ["localStorage", "sessionStorage"]) {
       Object.defineProperty(window, name, {
@@ -263,6 +265,11 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
       });
     }
   });
+}
+
+test("lobby: works when the browser blocks storage", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await blockStorage(page);
   await page.goto("/party");
   await page.locator("#host-wheel").click();
   await expect(page.locator("#partyRoomCode")).toBeVisible();
@@ -270,6 +277,16 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
   await page.locator("#wheelSolution").fill((await page.locator("#wheelAnswer").innerText()).trim());
   await page.locator("#wheelSolve").click();
   await expect(page.locator("#wheelStatus")).toHaveText("The host solved it");
+
+  const ann = await (await browser.newContext()).newPage();
+  await blockStorage(ann);
+  await ann.goto("/");
+  await ann.locator("#playerNameInput").fill("Ann");
+  await ann.locator("#roomCodeInput").fill(await page.locator("#partyRoomCode").innerText());
+  await ann.locator("#joinRoomButton").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await expect(ann).toHaveURL("/party");
+  await expect(page.getByTitle("Ann")).toHaveCount(1);
 });
 
 for (const [game, source] of [

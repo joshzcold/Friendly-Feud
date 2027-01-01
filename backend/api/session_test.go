@@ -135,3 +135,18 @@ func TestHostRoomAvoidsCodesInUseElsewhere(t *testing.T) {
 	room, _ := store.getRoom(nil, codes[0])
 	room.Hub.Stop()
 }
+
+func TestDatabaseErrorDoesNotCreateARoom(t *testing.T) {
+	sqliteStore := withSQLiteStore(t)
+	db, err := sqliteStore.db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if _, gameError := store.getRoom(nil, "GONE"); gameError.code != SERVER_ERROR {
+		t.Fatalf("expected a server error, got %q", gameError.code)
+	}
+	if HasRoom("GONE") || len(store.currentRooms()) != 0 {
+		t.Fatal("a failed lookup should not count as a room")
+	}
+}
