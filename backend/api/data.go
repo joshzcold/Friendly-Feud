@@ -21,20 +21,11 @@ func mergeGame(game *game, newData *game) {
 	game.Teams = newData.Teams
 	game.Title = newData.Title
 	game.TitleText = newData.TitleText
-	// Avatars are owned by players, so keep the server's copy over whatever the admin sent.
+	// The host's list can be out of date, so only take the one thing that hosts change about players.
 	for id, player := range newData.RegisteredPlayers {
-		if player == nil {
-			delete(newData.RegisteredPlayers, id)
-			continue
+		if existing := game.RegisteredPlayers[id]; existing != nil && player != nil {
+			existing.Hidden = player.Hidden
 		}
-		if existing, ok := game.RegisteredPlayers[id]; ok && existing != nil {
-			player.Avatar = existing.Avatar
-		} else if !validAvatar(player.Avatar) {
-			player.Avatar = randomAvatar()
-		}
-	}
-	if newData.RegisteredPlayers != nil {
-		game.RegisteredPlayers = newData.RegisteredPlayers
 	}
 }
 
@@ -63,7 +54,6 @@ func NewData(client *Client, event *Event) GameError {
 		room.Game.RoundStartTime = time.Now().UTC().UnixMilli()
 	}
 	room.mu.Unlock()
-	setTick(client, event)
 
 	if roundChanged {
 		message, err := NewSendClearBuzzers()
@@ -73,7 +63,7 @@ func NewData(client *Client, event *Event) GameError {
 		room.Hub.Broadcast(message)
 	}
 	room.mu.RLock()
-	message, err := NewSendData(room.Game)
+	message, err := json.Marshal(sendData{Action: "data", Data: room.Game, Change: event.Change})
 	room.mu.RUnlock()
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}

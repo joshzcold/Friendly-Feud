@@ -9,16 +9,12 @@ type host struct {
 	ID string `json:"id"`
 }
 
-// TODO put any client or goroutine data outside of game data.
 type registeredPlayer struct {
-	Start     time.Time `json:"start"`
-	Latencies []int64   `json:"latencies"`
 	// Allow team to be set to null in json
-	Team    *int    `json:"team"`
-	Latency float64 `json:"latency"`
-	Name    string  `json:"name"`
-	Hidden  bool    `json:"hidden"`
-	Avatar  *avatar `json:"avatar"`
+	Team   *int    `json:"team"`
+	Name   string  `json:"name"`
+	Hidden bool    `json:"hidden"`
+	Avatar *avatar `json:"avatar"`
 }
 
 type buzzed struct {

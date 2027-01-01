@@ -108,36 +108,14 @@ func TestAvatarListsMatchFrontend(t *testing.T) {
 	}
 }
 
-func TestMergeGameIgnoresNilPlayers(t *testing.T) {
-	current := &game{RegisteredPlayers: map[string]*registeredPlayer{}}
+func TestMergeGameKeepsTheServersPlayers(t *testing.T) {
+	current := &game{RegisteredPlayers: map[string]*registeredPlayer{"joined": {Name: "Joined"}, "nil": {Name: "Nil"}}}
 
-	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{"x": nil}})
-	if _, ok := current.RegisteredPlayers["x"]; ok {
-		t.Fatal("expected nil player entry to be dropped")
-	}
+	// An outdated list from the host: one player has just joined, and another has left.
+	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{"left": {Name: "Left"}, "nil": nil}})
 
-	// Previously this dereferenced the stored nil entry and crashed the server.
-	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{"x": {Name: "X"}}})
-	if current.RegisteredPlayers["x"] == nil || current.RegisteredPlayers["x"].Name != "X" {
-		t.Fatalf("expected player x to be stored, got %+v", current.RegisteredPlayers["x"])
-	}
-}
-
-func TestMergeGameValidatesAvatarsOfUnknownPlayers(t *testing.T) {
-	current := &game{RegisteredPlayers: map[string]*registeredPlayer{}}
-	mergeGame(current, &game{RegisteredPlayers: map[string]*registeredPlayer{
-		"bad":  {Name: "Bad", Avatar: &avatar{Emoji: "anything", Color: "#000"}},
-		"none": {Name: "None"},
-		"good": {Name: "Good", Avatar: &avatar{Emoji: "🦊", Color: "teal"}},
-	}})
-
-	for id, player := range current.RegisteredPlayers {
-		if !validAvatar(player.Avatar) {
-			t.Fatalf("player %s kept an invalid avatar %+v", id, player.Avatar)
-		}
-	}
-	if got := current.RegisteredPlayers["good"].Avatar; got.Emoji != "🦊" || got.Color != "teal" {
-		t.Fatalf("expected a valid avatar to be kept, got %+v", got)
+	if len(current.RegisteredPlayers) != 2 || current.RegisteredPlayers["joined"] == nil || current.RegisteredPlayers["nil"] == nil {
+		t.Fatalf("expected the same players, got %+v", current.RegisteredPlayers)
 	}
 }
 

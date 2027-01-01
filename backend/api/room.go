@@ -57,12 +57,10 @@ func (p *RegisteredClient) pingInterval() error {
 	for {
 		select {
 		case <-ticker.C:
-			player, ok := p.room.Game.RegisteredPlayers[p.id]
-			if !ok {
+			if !p.startPing() {
 				log.Println("Player not found stopping ping", p.id)
 				return nil
 			}
-			player.Start = time.Now()
 			message, err := NewSendPing(p.id)
 			if err != nil {
 				return fmt.Errorf(" %w", err)
@@ -80,9 +78,24 @@ func (p *RegisteredClient) pingInterval() error {
 	}
 }
 
+// startPing notes the time of a ping, or returns false when the player has left the room.
+func (p *RegisteredClient) startPing() bool {
+	defer lockRoom(nil, p.room.Game.Room)()
+	current, storeError := store.getRoom(nil, p.room.Game.Room)
+	if storeError.code == ROOM_NOT_FOUND {
+		return false
+	}
+	if storeError.code == "" && current.Game.RegisteredPlayers[p.id] == nil {
+		return false
+	}
+	p.pinged = time.Now()
+	return true
+}
+
 // lastActivity reads the stored room, because the sqlite store never updates r.Game.
 // It returns false when this room is no longer the stored one.
 func (r *room) lastActivity() (int64, bool) {
+	defer lockRoom(nil, r.Game.Room)()
 	current, storeError := store.getRoom(nil, r.Game.Room)
 	if storeError.code == ROOM_NOT_FOUND {
 		return 0, false
@@ -136,11 +149,28 @@ type RegisteredClient struct {
 	id     string
 	client *Client
 	room   *room
+	// When the last ping was sent, and how many milliseconds recent ones took to come back.
+	pinged    time.Time
+	latencies []int64
+}
+
+// latency is the average of the recent pings.
+func (p *RegisteredClient) latency() time.Duration {
+	if p == nil || len(p.latencies) == 0 {
+		return 0
+	}
+	var total int64
+	for _, latency := range p.latencies {
+		total += latency
+	}
+	return time.Duration(total/int64(len(p.latencies))) * time.Millisecond
 }
 
 type roomConnections struct {
 	Hub *Hub
 	mu  *sync.RWMutex
+	// Held for a whole event, see lockRoom
+	events *sync.Mutex
 	// Get lag of each client
 	registeredClients map[string]*RegisteredClient
 }
@@ -148,8 +178,23 @@ type roomConnections struct {
 func newRoomConnections() roomConnections {
 	return roomConnections{
 		mu:                &sync.RWMutex{},
+		events:            &sync.Mutex{},
 		registeredClients: make(map[string]*RegisteredClient),
 	}
+}
+
+// lockRoom makes the events of a room take turns, and returns the function that ends the turn.
+// Every event loads the room, changes it and stores it again, so without this they undo each other's changes.
+func lockRoom(client *Client, code string) func() {
+	if code == "" {
+		return func() {}
+	}
+	room, storeError := store.getRoom(client, code)
+	if storeError.code != "" {
+		return func() {}
+	}
+	room.events.Lock()
+	return room.events.Unlock
 }
 
 // closed reports whether the host has ended the room.

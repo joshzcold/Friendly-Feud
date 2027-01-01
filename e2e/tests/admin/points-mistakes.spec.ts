@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PlayerType, Setup } from "../lib/Setup";
 import { AdminPage } from "../models/AdminPage";
 import { GamePage } from "../models/GamePage";
+import { LoginPage } from "../models/LoginPage";
 
 let s: Setup;
 let host: Awaited<ReturnType<Setup["host"]>>;
@@ -106,4 +107,30 @@ test("can see mistakes", async () => {
   await expect(gamePage.team0MistakesList.locator("div")).toHaveCount(2);
   await adminPage.team1MistakeButton.click();
   await expect(gamePage.team1MistakesList.locator("div")).toHaveCount(1);
+});
+
+test("quick clicks are kept on a slow connection", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      setTimeout(() => ws.send(message), 300);
+    });
+  });
+  await page.goto("/");
+  await new LoginPage(page).hostRoomButton.click();
+  const slowHost = new AdminPage(page);
+  await slowHost.gameSelector.selectOption({ index: 1 });
+  await slowHost.startRoundOneButton.click();
+
+  await slowHost.questions[0].click();
+  // The answer to the first click arrives right after the second one.
+  await page.waitForTimeout(200);
+  await slowHost.questions[1].click();
+  await page.waitForTimeout(200);
+  await slowHost.questions[2].click();
+  await page.waitForTimeout(1000);
+  for (const index of [0, 1, 2]) {
+    await expect(slowHost.questions[index]).toHaveAttribute("aria-pressed", "true");
+  }
 });

@@ -15,6 +15,9 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { GameContext } from "../pages";
 
+/** How long to wait for the answer to a change before trusting the server again. */
+const CHANGE_TIMEOUT_MS = 3000;
+
 interface AdminPageProps {
   ws: React.RefObject<WebSocket>;
   game: Game;
@@ -41,11 +44,16 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
   const [csvFileUpload, setCsvFileUpload] = useState<File | null>(null);
   const [csvFileUploadText, setCsvFileUploadText] = useState("");
   const refreshCounterRef = useRef(0);
+  const lastChange = useRef({ id: "", sentAt: 0 });
 
   function send(data: WSEvent) {
     console.debug("Sending", data);
     if (data.action === "set_timer" && typeof data.data === "number") {
       setTimerValue(data.data);
+    }
+    if (data.action === "data") {
+      lastChange.current = { id: Math.random().toString(36).slice(2), sentAt: Date.now() };
+      data = { ...data, change: lastChange.current.id };
     }
     ws.current.send(JSON.stringify({ ...data, room, id: playerId, hostPassword: hostPassword }));
   }
@@ -61,6 +69,10 @@ export default function AdminPage({ ws, game, setGame, room, quitGame, playerId 
     const received_msg = evt.data;
     const json: WSEvent = JSON.parse(received_msg);
     if (json.action === "data") {
+      // Until the answer to our latest change is here, anything else is older and would undo it on this screen.
+      const { id, sentAt } = lastChange.current;
+      if (id && json.change !== id && Date.now() - sentAt < CHANGE_TIMEOUT_MS) return;
+      lastChange.current.id = "";
       setGame(json.data);
     } else if (json.action === "change_lang") {
       console.debug("Language Change", json.data);

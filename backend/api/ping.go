@@ -1,9 +1,6 @@
 package api
 
-import (
-	"time"
-	"strings"
-)
+import "strings"
 
 func Pong(client *Client, event *Event) GameError {
 	s := store
@@ -12,28 +9,19 @@ func Pong(client *Client, event *Event) GameError {
 		return storeError
 	}
 
-    // Check if this is a spectator session (ends with :0)
-    if strings.HasSuffix(event.Session, ":0") {
-        return GameError{}  // Silently accept pongs from spectators
-    }
+	// Check if this is a spectator session (ends with :0)
+	if strings.HasSuffix(event.Session, ":0") {
+		return GameError{} // Silently accept pongs from spectators
+	}
 
-	player, ok := room.Game.RegisteredPlayers[event.ID]
-	if ! ok {
+	if _, ok := room.Game.RegisteredPlayers[event.ID]; !ok {
 		return GameError{code: PLAYER_NOT_FOUND}
 	}
-	if ! player.Start.IsZero() {
-		end := time.Now()
-		latency := end.Sub(player.Start)
-		for len(player.Latencies) >= 5 {
-			player.Latencies = player.Latencies[1:]
-		}
-		player.Latencies = append(player.Latencies, latency.Milliseconds())
-		var total int64
-		for _, val := range player.Latencies {
-			total += val
-		}
-		// Average latency
-		player.Latency = float64(total / int64(len(player.Latencies)))
+	player := room.registeredClients[event.ID]
+	if player == nil || player.client != client || player.pinged.IsZero() {
+		return GameError{}
 	}
+	player.latencies = append(player.latencies, event.received.Sub(player.pinged).Milliseconds())
+	player.latencies = player.latencies[max(0, len(player.latencies)-5):]
 	return GameError{}
 }

@@ -1,7 +1,9 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -36,8 +38,12 @@ func RegisterBuzzer(client *Client, event *Event) GameError {
 	if !ok {
 		return GameError{code: PLAYER_NOT_FOUND}
 	}
+	clientPlayer, ok := room.registeredClients[event.ID]
+	if !ok {
+		return GameError{code: PLAYER_NOT_FOUND}
+	}
 	player.Team = event.Team
-	player.Start = time.Now()
+	clientPlayer.pinged = time.Now()
 	message, err := NewSendPing(event.ID)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
@@ -54,17 +60,8 @@ func RegisterBuzzer(client *Client, event *Event) GameError {
 	}
 	room.Hub.Broadcast(message)
 	s.writeRoom(room.Game.Room, room)
-
-	room.ensureMu()
-	room.mu.RLock()
-	clientPlayer, ok := room.registeredClients[event.ID]
-	room.mu.RUnlock()
-	if !ok {
-		return GameError{code: PLAYER_NOT_FOUND}
-	}
 	// Set up recurring ping loop to get player latency
 	go clientPlayer.pingInterval()
-	s.writeRoom(room.Game.Room, room)
 	return GameError{}
 }
 
@@ -120,7 +117,7 @@ func BuzzerScreenBuzz(client *Client, event *Event) GameError {
 	}
 	if !alreadyBuzzedForTeam {
 		room.Game.Buzzed = append(room.Game.Buzzed, buzzed{
-			Time: time.Now().UTC().UnixMilli(),
+			Time: event.received.UTC().UnixMilli(),
 			Team: event.Team,
 		})
 	}
@@ -144,34 +141,14 @@ func Buzz(client *Client, event *Event) GameError {
 	if storeError.code != "" {
 		return storeError
 	}
-	player, ok := room.Game.RegisteredPlayers[event.ID]
-	if !ok {
+	if _, ok := room.Game.RegisteredPlayers[event.ID]; !ok {
 		return GameError{code: PLAYER_NOT_FOUND}
 	}
-	latency := time.Millisecond * time.Duration(player.Latency)
-	latencyTime := time.Now().UTC().Add(-latency).UnixMilli()
-	if len(room.Game.Buzzed) == 0 {
-		room.Game.Buzzed = append(room.Game.Buzzed, buzzed{
-			ID:   event.ID,
-			Time: latencyTime,
-		})
-	} else {
-		for idx, buz := range room.Game.Buzzed {
-			if buz.Time < latencyTime {
-				room.Game.Buzzed = append(room.Game.Buzzed, buzzed{
-					ID:   event.ID,
-					Time: latencyTime,
-				})
-				break
-			}
-			// Prepend to buzzed list since this buzzed was faster
-			toAppend := []buzzed{{
-				ID:   event.ID,
-				Time: latencyTime,
-			}}
-			room.Game.Buzzed = append(toAppend, room.Game.Buzzed[idx+1:]...)
-		}
-	}
+	latency := room.registeredClients[event.ID].latency()
+	latencyTime := event.received.UTC().Add(-latency).UnixMilli()
+	room.Game.Buzzed = append(room.Game.Buzzed, buzzed{ID: event.ID, Time: latencyTime})
+	// A slower connection can still have been the faster finger.
+	slices.SortStableFunc(room.Game.Buzzed, func(a, b buzzed) int { return cmp.Compare(a.Time, b.Time) })
 	message, err := NewSendBuzzed()
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
@@ -193,6 +170,7 @@ func RegisterSpectator(client *Client, event *Event) GameError {
 		return storeError
 	}
 	delete(room.Game.RegisteredPlayers, event.ID)
+	s.writeRoom(event.Room, room)
 	message, err := NewSendData(room.Game)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
