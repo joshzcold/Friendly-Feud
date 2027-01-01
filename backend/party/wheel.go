@@ -48,7 +48,9 @@ type wheel struct {
 	event   string
 	letter  string         // the last one guessed
 	ended   map[int]ending // finished puzzles, so going back shows them instead of paying out twice
-	restart func()
+	// hideFromHost lets the host play along, so it outlives a change of pack.
+	hideFromHost bool
+	restart      func()
 }
 
 // ending is how a puzzle finished. Both are empty when the host revealed the phrase.
@@ -97,7 +99,7 @@ func (w *wheel) Load(pack []byte) error {
 	}
 	w.restart = func() {
 		restart := w.restart
-		*w = wheel{puzzles: draw(data.Puzzles, data.Rounds), index: -1, phase: "ready", power: randomPower, bank: map[string]int{}, used: map[rune]bool{}, ended: map[int]ending{}, restart: restart}
+		*w = wheel{hideFromHost: w.hideFromHost, puzzles: draw(data.Puzzles, data.Rounds), index: -1, phase: "ready", power: randomPower, bank: map[string]int{}, used: map[rune]bool{}, ended: map[int]ending{}, restart: restart}
 	}
 	w.restart()
 	return nil
@@ -209,6 +211,15 @@ func (w *wheel) Apply(t *Table, who Actor, move string, payload json.RawMessage)
 	playing := w.phase == "spin" || w.phase == "guess"
 	if who.Role == RoleHost {
 		switch move {
+		case "hide_phrase":
+			var in struct {
+				Hidden bool `json:"hidden"`
+			}
+			if err := decode(payload, &in); err != nil {
+				return err
+			}
+			w.hideFromHost = in.Hidden
+			return nil
 		case "goto":
 			round, err := decodeRound(payload, len(w.puzzles))
 			if err != nil {
@@ -360,10 +371,13 @@ func (w *wheel) View(_ *Table, who Actor) any {
 			}
 			words = append(words, tiles)
 		}
-		if who.Role == RoleHost {
+		if who.Role == RoleHost && !w.hideFromHost {
 			view["answer"] = current.Phrase
 		}
 	}
 	view["words"] = words
+	if who.Role == RoleHost {
+		view["hideFromHost"] = w.hideFromHost
+	}
 	return view
 }
