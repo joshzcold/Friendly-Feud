@@ -19,13 +19,14 @@ type wheelState struct {
 	Double                             bool
 	Winner, Event, Letter              string
 	Ended                              map[int]ending
+	HideFromHost                       bool
 }
 
 func (w *wheel) Save() any {
 	return wheelState{
 		Puzzles: w.puzzles, Index: w.index, Wedge: w.wedge, Turned: w.turned, Power: w.power, Spins: w.spins,
 		Phase: w.phase, Turn: w.turn, Opener: w.opener, Bank: w.bank, Used: w.used, Double: w.double,
-		Winner: w.winner, Event: w.event, Letter: w.letter, Ended: w.ended,
+		Winner: w.winner, Event: w.event, Letter: w.letter, Ended: w.ended, HideFromHost: w.hideFromHost,
 	}
 }
 
@@ -40,7 +41,7 @@ func (w *wheel) Restore(pack, state []byte) error {
 	*w = wheel{
 		puzzles: s.Puzzles, index: s.Index, wedge: s.Wedge, turned: s.Turned, power: s.Power, spins: s.Spins,
 		phase: s.Phase, turn: s.Turn, opener: s.Opener, bank: s.Bank, used: s.Used, double: s.Double,
-		winner: s.Winner, event: s.Event, letter: s.Letter, ended: s.Ended, restart: w.restart,
+		winner: s.Winner, event: s.Event, letter: s.Letter, ended: s.Ended, hideFromHost: s.HideFromHost, restart: w.restart,
 	}
 	return nil
 }

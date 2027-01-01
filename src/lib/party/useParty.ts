@@ -14,11 +14,14 @@ type Message = Record<string, unknown> & { action: string };
 type StorageName = "sessionStorage" | "localStorage";
 
 // Merely reading window.localStorage throws when the browser blocks site data, so every access is guarded.
+// The seat is then kept here, which lasts from the home page to the party page but not through a reload.
+const unsaved: Partial<Record<StorageName, PartySession | null>> = {};
+
 function readSession(storage: StorageName): PartySession | null {
   try {
     return JSON.parse(window[storage].getItem(SESSION_KEY) ?? "null");
   } catch {
-    return null;
+    return unsaved[storage] ?? null;
   }
 }
 
@@ -27,7 +30,7 @@ function writeSession(storage: StorageName, session: PartySession | null) {
     if (session) window[storage].setItem(SESSION_KEY, JSON.stringify(session));
     else window[storage].removeItem(SESSION_KEY);
   } catch {
-    // The game still works without storage, it just cannot be resumed after a reload.
+    unsaved[storage] = session;
   }
 }
 
@@ -45,17 +48,27 @@ function forgetSession(token: unknown) {
   }
 }
 
+/** Adds the seat this browser already has in the room, so that joining again does not take a second one. */
+function withSeat(message: Message): Message {
+  const kept = readSession("localStorage");
+  if (message.action !== "join_room" || kept?.role !== "player" || kept.room !== message.room) return message;
+  return { ...message, id: kept.id, token: kept.token };
+}
+
 const lastRoom = () => readSession("localStorage")?.room ?? "";
 
 export function useParty() {
   const { t } = useTranslation();
   const [state, setState] = useState<PartyState | null>(null);
   const [connected, setConnected] = useState(true);
-  const [previousRoom, setPreviousRoom] = useState(lastRoom);
+  const [previousRoom, setPreviousRoom] = useState("");
   const socket = useRef<WebSocket | null>(null);
   const rejoin = useRef<Message | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const translate = useRef(t);
+
+  // Pages are prerendered without storage, so the room can only show up after the first render.
+  useEffect(() => setPreviousRoom(lastRoom()), []);
 
   useEffect(() => {
     translate.current = t;
@@ -71,7 +84,7 @@ export function useParty() {
 
     ws.onopen = () => {
       setConnected(true);
-      ws.send(JSON.stringify(message));
+      ws.send(JSON.stringify(withSeat(message)));
     };
     ws.onmessage = (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data);
@@ -95,6 +108,11 @@ export function useParty() {
           setPreviousRoom(lastRoom());
           rejoin.current = null;
           setState(null);
+        }
+        if (!rejoin.current) {
+          // Nobody got into a room, so there is nothing to keep the connection open for.
+          socket.current = null;
+          ws.close();
         }
       }
     };

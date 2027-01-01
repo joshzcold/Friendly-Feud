@@ -294,6 +294,56 @@ func action(name string) func(map[string]any) bool {
 	return func(m map[string]any) bool { return m["action"] == name }
 }
 
+func TestRoomCodesInUseElsewhereAreAvoided(t *testing.T) {
+	refused := ""
+	server := NewServer(Config{CodeTaken: func(code string) bool {
+		if refused == "" {
+			refused = code
+		}
+		return code == refused
+	}})
+	room, err := server.createRoom("wheel", "")
+	must(t, err)
+	if refused == "" || room.code == refused || !server.HasRoom(room.code) || server.HasRoom(refused) {
+		t.Fatalf("got code %q after %q was refused", room.code, refused)
+	}
+}
+
+func TestJoiningAgainReturnsToTheSeat(t *testing.T) {
+	server := NewServer(Config{RoomTimeout: time.Hour})
+	mux := http.NewServeMux()
+	server.Register(mux)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	hostConn := dial(t, ts.URL)
+	hostConn.send(map[string]any{"action": "host_room", "game": "wheel"})
+	code := hostConn.until(action("session"))["room"].(string)
+	join := func(id, token any) map[string]any {
+		guest := dial(t, ts.URL)
+		guest.send(map[string]any{"action": "join_room", "room": code, "name": "Ann", "id": id, "token": token})
+		return guest.until(action("session"))
+	}
+	first := join("", "")
+	if again := join(first["id"], first["token"]); again["id"] != first["id"] {
+		t.Fatal("joining again should return to the same seat")
+	}
+	if other := join("", ""); other["id"] == first["id"] {
+		t.Fatal("another person with the same name should get their own seat")
+	}
+	if other := join(first["id"], "wrong"); other["id"] == first["id"] {
+		t.Fatal("a wrong token must not open someone else's seat")
+	}
+	hostConn.send(map[string]any{"action": "remove_player", "id": first["id"]})
+	hostConn.until(func(m map[string]any) bool {
+		state, ok := m["state"].(map[string]any)
+		return ok && !strings.Contains(string(raw(state["players"])), first["id"].(string))
+	})
+	if fresh := join(first["id"], first["token"]); fresh["id"] == first["id"] {
+		t.Fatal("a removed player should get a new seat")
+	}
+}
+
 func TestRoomLifecycleOverWebsocket(t *testing.T) {
 	paused := false
 	server := NewServer(Config{RoomTimeout: time.Hour, CreationPaused: func() bool { return paused }})
@@ -544,6 +594,30 @@ func TestPriceCanBeHiddenFromTheHost(t *testing.T) {
 	must(t, p.Apply(table, host, "reveal", nil))
 	if !strings.Contains(viewText(p, table, host), "7700") {
 		t.Fatal("the reveal should show the price to the host")
+	}
+}
+
+func TestPhraseCanBeHiddenFromTheHost(t *testing.T) {
+	table := seats("a")
+	w := &wheel{}
+	pack := []byte(`{"puzzles":[{"hint":"Food","phrase":"Lemon pie"}]}`)
+	must(t, w.Load(pack))
+	hide := func(hidden bool) json.RawMessage { return raw(map[string]bool{"hidden": hidden}) }
+	rejects(t, w.Apply(table, player("a"), "hide_phrase", hide(true)))
+	must(t, w.Apply(table, host, "hide_phrase", hide(true)))
+	must(t, w.Load(pack))
+	must(t, w.Apply(table, host, "next", nil))
+	if v := viewText(w, table, host); strings.Contains(v, "Lemon") {
+		t.Fatal("phrase reached the host: " + v)
+	}
+	must(t, w.Apply(table, host, "hide_phrase", hide(false)))
+	if !strings.Contains(viewText(w, table, host), "Lemon pie") {
+		t.Fatal("the host should see the phrase again")
+	}
+	must(t, w.Apply(table, host, "hide_phrase", hide(true)))
+	must(t, w.Apply(table, host, "reveal", nil))
+	if strings.Contains(viewText(w, table, host), `"hidden":true`) {
+		t.Fatal("the reveal should show every letter to the host")
 	}
 }
 

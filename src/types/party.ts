@@ -31,6 +31,8 @@ export interface WheelView {
   words: { char: string; hidden: boolean }[][];
   hint?: string;
   answer?: string;
+  /** Only sent to the host. */
+  hideFromHost?: boolean;
 }
 
 export interface PriceView {

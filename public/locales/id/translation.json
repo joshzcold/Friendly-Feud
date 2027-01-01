@@ -463,6 +463,7 @@
   "This picture cannot be used": "Gambar ini tidak bisa digunakan",
   "Upload photo": "Unggah foto",
   "Hide the price from me until the reveal": "Sembunyikan harga dari saya sampai diungkap",
+  "Hide the phrase from me until the round is over": "Sembunyikan frasa dari saya sampai ronde selesai",
   "errors": {
     "room_not_found": "Room tidak ditemukan",
     "host_quit": "Host keluar dari permainan",

@@ -463,6 +463,7 @@
   "This picture cannot be used": "Cette image ne peut pas être utilisée",
   "Upload photo": "Importer une photo",
   "Hide the price from me until the reveal": "Me cacher le prix jusqu'à la révélation",
+  "Hide the phrase from me until the round is over": "Me cacher la phrase jusqu'à la fin du tour",
   "errors": {
     "room_not_found": "Salle introuvable",
     "host_quit": "L'hôte a quitté la partie",

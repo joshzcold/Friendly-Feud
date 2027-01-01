@@ -112,3 +112,41 @@ func TestStoppedHubDropsLateSends(t *testing.T) {
 		t.Fatal("send to a stopped hub blocked")
 	}
 }
+
+func TestHostRoomAvoidsCodesInUseElsewhere(t *testing.T) {
+	withMemoryStore(t)
+	refused := ""
+	previous := RoomCodeTaken
+	t.Cleanup(func() { RoomCodeTaken = previous })
+	RoomCodeTaken = func(code string) bool {
+		if refused == "" {
+			refused = code
+		}
+		return code == refused
+	}
+	client := &Client{send: make(chan []byte, 16), stop: make(chan bool, 1)}
+	if gameError := HostRoom(client, &Event{}); gameError.code != "" {
+		t.Fatalf("host failed: %q", gameError.code)
+	}
+	codes := store.currentRooms()
+	if len(codes) != 1 || refused == "" || codes[0] == refused || !HasRoom(codes[0]) || HasRoom(refused) {
+		t.Fatalf("got codes %v after %q was refused", codes, refused)
+	}
+	room, _ := store.getRoom(nil, codes[0])
+	room.Hub.Stop()
+}
+
+func TestDatabaseErrorDoesNotCreateARoom(t *testing.T) {
+	sqliteStore := withSQLiteStore(t)
+	db, err := sqliteStore.db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if _, gameError := store.getRoom(nil, "GONE"); gameError.code != SERVER_ERROR {
+		t.Fatalf("expected a server error, got %q", gameError.code)
+	}
+	if HasRoom("GONE") || len(store.currentRooms()) != 0 {
+		t.Fatal("a failed lookup should not count as a room")
+	}
+}

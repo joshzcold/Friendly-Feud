@@ -72,7 +72,7 @@ func TestEnginesContinueWhereTheyWere(t *testing.T) {
 	}
 	games := map[string][]step{
 		"wheel": {
-			{host, "next", nil}, {host, "reveal", nil}, {host, "next", nil},
+			{host, "hide_phrase", map[string]bool{"hidden": true}}, {host, "next", nil}, {host, "reveal", nil}, {host, "next", nil},
 			{player("b"), "spin", map[string]int{"power": 40}}, {host, "pass", nil}, {host, "spin", nil},
 		},
 		"price": {

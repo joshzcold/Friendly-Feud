@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import BetaBadge from "./BetaBadge";
 import css from "./party.module.css";
 import PartyLogo from "./PartyLogo";
+import ReturnButton from "./ReturnButton";
 
 interface LobbyProps {
   previousRoom: string;
@@ -79,15 +80,7 @@ export default function Lobby({ previousRoom, onReturn, onHost, onJoin }: LobbyP
         <PartyLogo title={t("Party games")} className="w-full" />
         <BetaBadge className="absolute right-0 top-0 rotate-6 sm:right-4 sm:top-2 sm:text-2xl" />
       </h1>
-      {previousRoom && (
-        <button
-          id="partyReturn"
-          className="rounded-md bg-secondary-300 p-3 text-xl text-foreground shadow-md hover:shadow-lg"
-          onClick={onReturn}
-        >
-          {t("Return to room {{room}}", { room: previousRoom })}
-        </button>
-      )}
+      <ReturnButton room={previousRoom} onReturn={onReturn} />
       <form
         className="mx-auto flex w-full max-w-xl flex-col gap-5 rounded-2xl bg-secondary-200 p-5 shadow-lg"
         onSubmit={join}

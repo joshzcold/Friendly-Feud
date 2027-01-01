@@ -2,6 +2,7 @@ import ThemeSwitcher from "@/components/Admin/ThemeSwitcher";
 import HelpButton from "@/components/HelpButton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import BetaBadge from "@/components/party/BetaBadge";
+import ReturnButton from "@/components/party/ReturnButton";
 import TitleLogo from "@/components/TitleLogo";
 import { ERROR_CODES } from "@/i18n/errorCodes";
 import { useTheme } from "next-themes";
@@ -18,6 +19,8 @@ interface LoginPageProps {
   playerName: string;
   setPlayerName: (name: string) => void;
   joinRoom: () => void;
+  previousPartyRoom: string;
+  returnToParty: () => void;
 }
 
 export default function LoginPage({
@@ -27,6 +30,8 @@ export default function LoginPage({
   playerName,
   setPlayerName,
   joinRoom,
+  previousPartyRoom,
+  returnToParty,
 }: LoginPageProps) {
   const { t } = useTranslation();
   const { theme } = useTheme();
@@ -57,6 +62,7 @@ export default function LoginPage({
         <HelpButton doc="/help" textSize="text-lg" padding=" px-5 py-2 " />
       </div>
       <TitleLogo insert="" />
+      <ReturnButton room={previousPartyRoom} onReturn={returnToParty} />
       <div className="flex flex-col">
         <div className="text-1xl flex flex-row justify-between px-2">
           <p className="uppercase text-foreground">{t("room code")}</p>

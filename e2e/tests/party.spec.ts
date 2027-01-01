@@ -24,6 +24,74 @@ async function openRoom(browser: Browser, game: string, names: string[]) {
   return { host, board, players, room };
 }
 
+test("home: the join form also opens party rooms", async ({ browser }) => {
+  const { host, board, room } = await openRoom(browser, "wheel", []);
+  const ann = await (await browser.newContext()).newPage();
+  await ann.goto("/");
+  await ann.locator("#playerNameInput").fill("Ann");
+  await ann.locator("#roomCodeInput").fill("1234");
+  const opened = ann.waitForEvent("websocket", (socket) => socket.url().endsWith("/api/party/ws"));
+  await ann.locator("#joinRoomButton").click();
+  const attempt = await opened;
+  await expect.poll(() => attempt.isClosed()).toBe(true);
+  await expect(ann.getByText("Room not found")).toHaveCount(1);
+  await expect(ann).toHaveURL("/");
+
+  await ann.locator("#roomCodeInput").fill(room.toLowerCase());
+  await ann.locator("#joinRoomButton").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await expect(ann).toHaveURL("/party");
+  await expect(board.getByText("Ann")).toHaveCount(1);
+  await host.locator("#partyStart").click();
+  await expect(ann.locator("#wheelSpin")).toBeEnabled();
+});
+
+test("home: a player who closed the tab returns to their seat", async ({ browser }) => {
+  const { host, players, room } = await openRoom(browser, "wheel", ["Ann"]);
+  const [ann] = players;
+  await host.getByRole("button", { name: "Give 100 points to Ann" }).click();
+  await expect(ann.locator("main li").first()).toContainText("100");
+  const context = ann.context();
+  await ann.close();
+
+  const back = await context.newPage();
+  const mismatches: string[] = [];
+  back.on("pageerror", (error) => mismatches.push(error.message));
+  await back.goto("/");
+  await expect(back.locator("#partyReturn")).toContainText(room);
+  expect(mismatches).toEqual([]);
+  await back.locator("#partyReturn").click();
+  await expect(back.locator("#partyLeave")).toBeVisible();
+  await expect(back).toHaveURL("/party");
+  await expect(back.locator("main li").first()).toContainText("100");
+  await expect(host.getByTitle("Ann 2")).toHaveCount(0);
+
+  await back.close();
+  const typed = await context.newPage();
+  await typed.goto("/");
+  await typed.locator("#playerNameInput").fill("Ann");
+  await typed.locator("#roomCodeInput").fill(room);
+  await typed.locator("#joinRoomButton").click();
+  await expect(typed.locator("main li").first()).toContainText("100");
+  await expect(host.getByTitle("Ann 2")).toHaveCount(0);
+
+  const namesake = await (await browser.newContext()).newPage();
+  await namesake.goto("/");
+  await namesake.locator("#playerNameInput").fill("Ann");
+  await namesake.locator("#roomCodeInput").fill(room);
+  await namesake.locator("#joinRoomButton").click();
+  await expect(host.getByTitle("Ann 2")).toBeVisible();
+
+  const late = await context.newPage();
+  await late.goto("/");
+  host.once("dialog", (dialog) => dialog.accept());
+  await host.locator("#partyQuit").click();
+  await expect(typed.locator("#partyJoin")).toBeVisible();
+  await late.reload();
+  await expect(late.locator("#joinRoomButton")).toBeVisible();
+  await expect(late.locator("#partyReturn")).toHaveCount(0);
+});
+
 test("wheel: a player spins and solves the phrase", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "wheel", ["Ann"]);
   const [ann] = players;
@@ -187,8 +255,7 @@ test("lobby: a new tab returns to the host seat, and a closed room is forgotten"
   await expect(late.locator("#partyReturn")).toHaveCount(0);
 });
 
-test("lobby: works when the browser blocks storage", async ({ browser }) => {
-  const page = await (await browser.newContext()).newPage();
+async function blockStorage(page: Page) {
   await page.addInitScript(() => {
     for (const name of ["localStorage", "sessionStorage"]) {
       Object.defineProperty(window, name, {
@@ -198,6 +265,11 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
       });
     }
   });
+}
+
+test("lobby: works when the browser blocks storage", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await blockStorage(page);
   await page.goto("/party");
   await page.locator("#host-wheel").click();
   await expect(page.locator("#partyRoomCode")).toBeVisible();
@@ -205,6 +277,16 @@ test("lobby: works when the browser blocks storage", async ({ browser }) => {
   await page.locator("#wheelSolution").fill((await page.locator("#wheelAnswer").innerText()).trim());
   await page.locator("#wheelSolve").click();
   await expect(page.locator("#wheelStatus")).toHaveText("The host solved it");
+
+  const ann = await (await browser.newContext()).newPage();
+  await blockStorage(ann);
+  await ann.goto("/");
+  await ann.locator("#playerNameInput").fill("Ann");
+  await ann.locator("#roomCodeInput").fill(await page.locator("#partyRoomCode").innerText());
+  await ann.locator("#joinRoomButton").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await expect(ann).toHaveURL("/party");
+  await expect(page.getByTitle("Ann")).toHaveCount(1);
 });
 
 for (const [game, source] of [
@@ -242,6 +324,24 @@ test("price: the host can hide the price from themselves until the reveal", asyn
   await expect(host.locator("#secretPrice")).toContainText("$");
 });
 
+test("wheel: the host can hide the phrase from themselves until the round is over", async ({ browser }) => {
+  const { host } = await openRoom(browser, "wheel", []);
+  await host.locator("#hidePhrase").click();
+  await expect(host.locator("#hidePhrase")).toBeChecked();
+  await host.locator("#partyStart").click();
+  await expect(host.locator("#wheelSpin")).toBeVisible();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.reload();
+  await expect(host.locator("#hidePhrase")).toBeChecked();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.locator("#hidePhrase").click();
+  const answer = await host.locator("#wheelAnswer").innerText();
+  await host.locator("#hidePhrase").click();
+  await expect(host.locator("#wheelAnswer")).toHaveCount(0);
+  await host.getByRole("button", { name: "Reveal phrase" }).click();
+  await expect(host.locator("#wheelPhrase")).toHaveText(answer.replaceAll(" ", ""), { ignoreCase: true });
+});
+
 test("quarry: the game screen follows the host even before anyone joins", async ({ browser }) => {
   const { host, board, room } = await openRoom(browser, "quarry", []);
   await expect(host.locator("#partyScreen")).toContainText("Title Screen");
@@ -261,6 +361,7 @@ test("wheel: a player's power decides the spin and shows on the game screen", as
   await host.locator("#partyStart").click();
   await expect(bo.locator("#powerMeter")).toHaveCount(0);
   await expect(host.locator("#powerMeter")).toHaveCount(0);
+  await expect(ann.locator("#powerMeter")).toHaveText(/^\d{1,3}%Stop the power and spin$/);
 
   const levels = new Set<string>();
   for (let i = 0; i < 5; i++) {
