@@ -261,6 +261,7 @@ test("wheel: a player's power decides the spin and shows on the game screen", as
   await host.locator("#partyStart").click();
   await expect(bo.locator("#powerMeter")).toHaveCount(0);
   await expect(host.locator("#powerMeter")).toHaveCount(0);
+  await expect(ann.locator("#powerMeter")).toHaveText(/^\d{1,3}%Stop the power and spin$/);
 
   const levels = new Set<string>();
   for (let i = 0; i < 5; i++) {

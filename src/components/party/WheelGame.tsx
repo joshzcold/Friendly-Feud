@@ -259,7 +259,7 @@ export function WheelControls({ view, role, you, move }: GameViewProps<WheelView
                 {t("Spin the wheel")}
               </ControlButton>
             ) : (
-              <PowerMeter key={view.spins} view={view} onStop={(power) => move("spin", { power })} />
+              <PowerMeter key={view.spins} onStop={(power) => move("spin", { power })} />
             )
           ) : (
             <div>

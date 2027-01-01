@@ -1,5 +1,4 @@
 import ControlButton from "@/components/Admin/ControlButton";
-import { WheelView } from "@/types/party";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import css from "./party.module.css";
@@ -11,20 +10,15 @@ const ARM_MS = 500;
 const RETRY_MS = 2000;
 
 interface PowerMeterProps {
-  view: WheelView;
   onStop: (power: number) => void;
 }
 
-const SYMBOLS = { points: "", double: "×2", slip: "↷", spill: "✕" };
-
 /**
  * A bar that fills up and empties one light at a time. Stopping it picks the power of the spin.
- * Under it are the wedges that each power would reach, matching travel() in backend/party/wheel.go.
+ * It must not hint at the wedge that a power would reach.
  */
-export default function PowerMeter({ view, onStop }: PowerMeterProps) {
+export default function PowerMeter({ onStop }: PowerMeterProps) {
   const { t, i18n } = useTranslation();
-  const count = view.wedges.length;
-  const targets = view.wedges.map((_, i) => (((-view.turned - i) % count) + count) % count);
   const [level, setLevel] = useState(0);
   const [armed, setArmed] = useState(false);
   const [stopped, setStopped] = useState(false);
@@ -58,19 +52,10 @@ export default function PowerMeter({ view, onStop }: PowerMeterProps) {
   return (
     <div className="flex flex-col gap-3" id="powerMeter" data-stopped={stopped}>
       <div className={css.power} aria-hidden="true">
-        <div className={css.powerScale}>
-          <div className={css.powerBars}>
-            {Array.from({ length: BARS }, (_, i) => (
-              <span key={i} data-lit={i < level} data-zone={i < BARS / 2 ? "low" : i < BARS * 0.8 ? "mid" : "high"} />
-            ))}
-          </div>
-          <div className={css.powerTargets} id="powerTargets">
-            {targets.map((index) => (
-              <span key={index} data-kind={view.wedges[index].kind} data-alt={index % 2}>
-                {SYMBOLS[view.wedges[index].kind] || view.wedges[index].value}
-              </span>
-            ))}
-          </div>
+        <div className={css.powerBars}>
+          {Array.from({ length: BARS }, (_, i) => (
+            <span key={i} data-lit={i < level} data-zone={i < BARS / 2 ? "low" : i < BARS * 0.8 ? "mid" : "high"} />
+          ))}
         </div>
         <b id="powerLevel">{new Intl.NumberFormat(i18n.language, { style: "percent" }).format(level / BARS)}</b>
       </div>
