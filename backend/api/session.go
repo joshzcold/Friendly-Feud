@@ -136,6 +136,15 @@ func InitalizeRoom(client *Client, newRoomCode string) room {
 }
 
 // HostRoom create new room and websocket hub
+// RoomCodeTaken reports codes of rooms elsewhere, because one join form serves both. It is set once at startup.
+var RoomCodeTaken = func(string) bool { return false }
+
+// HasRoom lets other room servers avoid the codes in use here.
+func HasRoom(code string) bool {
+	_, gameError := store.getRoom(nil, code)
+	return gameError.code == ""
+}
+
 func HostRoom(client *Client, event *Event) GameError {
 	if isRoomCreationPaused() {
 		return GameError{code: ROOM_CREATION_PAUSED, message: "New room creation is paused"}
@@ -144,7 +153,7 @@ func HostRoom(client *Client, event *Event) GameError {
 	newRoomCode := roomCode()
 	s := store
 	currentRooms := s.currentRooms()
-	for slices.Contains(currentRooms, newRoomCode) {
+	for slices.Contains(currentRooms, newRoomCode) || RoomCodeTaken(newRoomCode) {
 		newRoomCode = roomCode()
 	}
 	initRoom := InitalizeRoom(client, newRoomCode)

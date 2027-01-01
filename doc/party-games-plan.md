@@ -27,6 +27,8 @@ stand out. Use the theme colors from `tailwind.config.js` so every theme keeps w
 
 - `/party/create` builds and edits packs in the browser. Its checks in `src/lib/party/packs.ts` mirror each `Load`.
 - `/party` is the lobby, host console and phone controller. `/party/board?room=CODE` is the projector window.
+- Players can also join from the home page. When Friendly Feud does not know the room code, the home page tries the party
+  games and moves the player to `/party`. New rooms avoid the codes that the other side is using.
 - `/api/party/ws` is the websocket. It is covered by the existing `/api` nginx rule.
 - `/api/party/packs/{game}` downloads the built-in content as a JSON template.
 - `/api/party/pictures/{room}/{id}` serves a photo from an uploaded price pack. Photos sit in the pack as data URLs and

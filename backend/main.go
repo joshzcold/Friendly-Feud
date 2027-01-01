@@ -97,8 +97,10 @@ func main() {
 		RoomTimeout:    time.Duration(cfg.roomTimeoutSeconds) * time.Second,
 		CheckOrigin:    api.CheckOrigin,
 		CreationPaused: api.RoomCreationPaused,
+		CodeTaken:      api.HasRoom,
 		DB:             api.SQLiteDB(),
 	})
+	api.RoomCodeTaken = partyServer.HasRoom
 	partyServer.Register(http.DefaultServeMux)
 	go func() {
 		stop := make(chan os.Signal, 1)

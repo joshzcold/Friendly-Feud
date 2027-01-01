@@ -294,6 +294,21 @@ func action(name string) func(map[string]any) bool {
 	return func(m map[string]any) bool { return m["action"] == name }
 }
 
+func TestRoomCodesInUseElsewhereAreAvoided(t *testing.T) {
+	refused := ""
+	server := NewServer(Config{CodeTaken: func(code string) bool {
+		if refused == "" {
+			refused = code
+		}
+		return code == refused
+	}})
+	room, err := server.createRoom("wheel", "")
+	must(t, err)
+	if refused == "" || room.code == refused || !server.HasRoom(room.code) || server.HasRoom(refused) {
+		t.Fatalf("got code %q after %q was refused", room.code, refused)
+	}
+}
+
 func TestRoomLifecycleOverWebsocket(t *testing.T) {
 	paused := false
 	server := NewServer(Config{RoomTimeout: time.Hour, CreationPaused: func() bool { return paused }})

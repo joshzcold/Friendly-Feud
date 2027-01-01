@@ -3,11 +3,13 @@ import BuzzerPage from "@/components/BuzzerPage";
 import Footer from "@/components/Login/Footer";
 import LoginPage from "@/components/LoginPage";
 import { ERROR_CODES } from "@/i18n/errorCodes";
+import { useParty } from "@/lib/party/useParty";
 import { getWebSocketUrl } from "@/lib/utils";
 import { Game, WSEvent } from "@/types/game";
 // @ts-expect-error: not sure if cookie-cutter is typed
 import cookieCutter from "cookie-cutter";
 import Head from "next/head";
+import { useRouter } from "next/router";
 import { createContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -52,6 +54,15 @@ export default function Home() {
   const [playerID, setPlayerID] = useState<string | null>("");
 
   const ws = useRef<WebSocket | null>(null);
+  const joining = useRef<{ room: string; name: string } | null>(null);
+  const { push } = useRouter();
+  const { state: partyState, enter: enterParty } = useParty();
+  const inParty = partyState !== null;
+
+  // The seat is saved in the browser, so the party page picks it up from there.
+  useEffect(() => {
+    if (inParty) push("/party");
+  }, [inParty, push]);
 
   /**
    * send quit message to server
@@ -105,6 +116,7 @@ export default function Home() {
               return;
             }
             console.debug("Joining room: ", json);
+            joining.current = null;
             setPlayerID(json.id);
             setRegisteredRoomCode(json.room);
             setGame(json.game);
@@ -145,8 +157,16 @@ export default function Home() {
               console.error("Undefined fields in action error");
               return;
             }
+            const join = joining.current;
+            joining.current = null;
+            if (join && json.code === ERROR_CODES.ROOM_NOT_FOUND) {
+              // Not a Friendly Feud room, so it may be a party game. That reports its own errors.
+              ws.current?.close();
+              enterParty({ action: "join_room", ...join });
+              return;
+            }
             toast.error(t(json.code, { message: json.message }));
-            if (json.code === "errors.room_not_found") {
+            if (json.code === ERROR_CODES.ROOM_NOT_FOUND) {
               // Clear stale session data so that the user isn't continuously reconnected using an invalid session
               setPlayerID(null);
               setRegisteredRoomCode(null);
@@ -242,13 +262,8 @@ export default function Home() {
     if (roomCodeInput && roomCodeInput.value.length === 4) {
       if (playerNameInput && playerNameInput.value.length > 0) {
         console.debug(`roomcode: ${roomCodeInput.value}, playername ${playerNameInput.value}`);
-        send(
-          JSON.stringify({
-            action: "join_room",
-            room: roomCodeInput.value.toUpperCase(),
-            name: playerNameInput.value,
-          })
-        );
+        joining.current = { room: roomCodeInput.value.toUpperCase(), name: playerNameInput.value };
+        send(JSON.stringify({ action: "join_room", ...joining.current }));
       } else {
         toast.error(t(ERROR_CODES.MISSING_INPUT, { message: t("name") }));
       }

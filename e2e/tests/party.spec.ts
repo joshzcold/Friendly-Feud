@@ -24,6 +24,25 @@ async function openRoom(browser: Browser, game: string, names: string[]) {
   return { host, board, players, room };
 }
 
+test("home: the join form also opens party rooms", async ({ browser }) => {
+  const { host, board, room } = await openRoom(browser, "wheel", []);
+  const ann = await (await browser.newContext()).newPage();
+  await ann.goto("/");
+  await ann.locator("#playerNameInput").fill("Ann");
+  await ann.locator("#roomCodeInput").fill("1234");
+  await ann.locator("#joinRoomButton").click();
+  await expect(ann.getByText("Room not found")).toHaveCount(1);
+  await expect(ann).toHaveURL("/");
+
+  await ann.locator("#roomCodeInput").fill(room.toLowerCase());
+  await ann.locator("#joinRoomButton").click();
+  await expect(ann.locator("#partyLeave")).toBeVisible();
+  await expect(ann).toHaveURL("/party");
+  await expect(board.getByText("Ann")).toHaveCount(1);
+  await host.locator("#partyStart").click();
+  await expect(ann.locator("#wheelSpin")).toBeEnabled();
+});
+
 test("wheel: a player spins and solves the phrase", async ({ browser }) => {
   const { host, board, players } = await openRoom(browser, "wheel", ["Ann"]);
   const [ann] = players;

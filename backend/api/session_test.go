@@ -112,3 +112,26 @@ func TestStoppedHubDropsLateSends(t *testing.T) {
 		t.Fatal("send to a stopped hub blocked")
 	}
 }
+
+func TestHostRoomAvoidsCodesInUseElsewhere(t *testing.T) {
+	withMemoryStore(t)
+	refused := ""
+	previous := RoomCodeTaken
+	t.Cleanup(func() { RoomCodeTaken = previous })
+	RoomCodeTaken = func(code string) bool {
+		if refused == "" {
+			refused = code
+		}
+		return code == refused
+	}
+	client := &Client{send: make(chan []byte, 16), stop: make(chan bool, 1)}
+	if gameError := HostRoom(client, &Event{}); gameError.code != "" {
+		t.Fatalf("host failed: %q", gameError.code)
+	}
+	codes := store.currentRooms()
+	if len(codes) != 1 || refused == "" || codes[0] == refused || !HasRoom(codes[0]) || HasRoom(refused) {
+		t.Fatalf("got codes %v after %q was refused", codes, refused)
+	}
+	room, _ := store.getRoom(nil, codes[0])
+	room.Hub.Stop()
+}
