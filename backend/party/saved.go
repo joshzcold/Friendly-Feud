@@ -78,6 +78,7 @@ func (s *Server) save(r *Room) {
 		err = s.store.save(row, staged)
 	}
 	if err == nil {
+		r.unload(staged)
 		return
 	}
 	log.Println("party: saving a room failed:", err)
@@ -87,6 +88,18 @@ func (s *Server) save(r *Room) {
 	for kind, upload := range staged {
 		if _, newer := r.staged[kind]; !newer {
 			r.stage(kind, upload)
+		}
+	}
+}
+
+// unload drops saved media from memory. serveMedia reads it from the store instead.
+func (r *Room) unload(saved map[string]partyUpload) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, upload := range saved {
+		if media, ok := r.media[upload.MediaID]; ok {
+			media.data = nil
+			r.media[upload.MediaID] = media
 		}
 	}
 }
@@ -151,14 +164,14 @@ func (s *Server) restore(row partyRoom, uploads map[string]partyUpload) (*Room, 
 		r.table.Players = append(r.table.Players, &Player{ID: p.ID, Name: p.Name, Score: p.Score, token: p.Token})
 	}
 	for kind, upload := range uploads {
-		if err := r.hold(kind, len(upload.Data)); err != nil {
+		if err := r.hold(kind, upload.Size); err != nil {
 			for held := range r.held {
 				r.hold(held, 0)
 			}
 			return nil, err
 		}
 		if kind != "pack" {
-			r.media[upload.MediaID] = picture{mime: upload.Mime, data: upload.Data}
+			r.media[upload.MediaID] = picture{mime: upload.Mime}
 		}
 	}
 	return r, nil

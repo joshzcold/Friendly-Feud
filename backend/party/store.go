@@ -29,6 +29,7 @@ type partyUpload struct {
 	MediaID  string
 	Mime     string
 	Data     []byte
+	Size     int `gorm:"->;-:migration"` // only filled by load
 }
 
 func (partyUpload) TableName() string { return "party_uploads" }
@@ -69,7 +70,8 @@ func (s *store) save(room partyRoom, uploads map[string]partyUpload) error {
 	})
 }
 
-// load returns errNoRoom when there is no such room, and other errors when the database cannot tell.
+// load leaves the data of logos and music in the database, where the media method reads it.
+// It returns errNoRoom when there is no such room, and other errors when the database cannot tell.
 func (s *store) load(code string) (partyRoom, map[string]partyUpload, error) {
 	var room partyRoom
 	uploads := map[string]partyUpload{}
@@ -78,7 +80,8 @@ func (s *store) load(code string) (partyRoom, map[string]partyUpload, error) {
 			return err
 		}
 		var rows []partyUpload
-		if err := tx.Where("room_code = ?", code).Find(&rows).Error; err != nil {
+		if err := tx.Select("room_code, kind, media_id, mime, length(data) AS size, CASE WHEN kind = 'pack' THEN data END AS data").
+			Where("room_code = ?", code).Find(&rows).Error; err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -90,6 +93,16 @@ func (s *store) load(code string) (partyRoom, map[string]partyUpload, error) {
 		err = errNoRoom
 	}
 	return room, uploads, err
+}
+
+// media returns errNoRoom when the upload is gone, for example because the host replaced it.
+func (s *store) media(code, id string) ([]byte, error) {
+	var upload partyUpload
+	err := s.db.Select("data").Where("room_code = ? AND media_id = ?", code, id).Take(&upload).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		err = errNoRoom
+	}
+	return upload.Data, err
 }
 
 func (s *store) has(code string) (bool, error) {

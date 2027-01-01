@@ -42,12 +42,12 @@ func RegisterBuzzer(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	message, err = NewSendRegistered(event.ID)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	message, err = NewSendData(room.Game)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
@@ -82,13 +82,13 @@ func RegisterBuzzerScreen(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 
 	message, err = NewSendData(room.Game)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	return GameError{}
 }
 
@@ -176,7 +176,7 @@ func Buzz(client *Client, event *Event) GameError {
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
 	}
-	client.send <- message
+	client.deliver(message)
 	message, err = NewSendData(room.Game)
 	if err != nil {
 		return GameError{code: SERVER_ERROR, message: fmt.Sprint(err)}
