@@ -77,6 +77,7 @@
   "Points": "Punktid",
   "Buzzer Order": "Märguande Järjekord",
   "players": "mängjad",
+  "active players": "Aktiivsed mängijad",
   "player": "Mängija",
   "Clear Buzzers": "Tühjenda märguanded",
   "Changing rounds also clears buzzers": "Vooru vahetust tühjendab märguanded",

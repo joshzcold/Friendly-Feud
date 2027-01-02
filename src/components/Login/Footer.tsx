@@ -1,3 +1,4 @@
+import ActivePlayers from "@/components/Login/ActivePlayers";
 import Version from "@/components/Title/Version";
 import { Coffee, Mail } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +31,7 @@ export default function Footer() {
     <div className="absolute bottom-0 left-0 min-w-full bg-background">
       <hr />
       <div className="flex flex-row items-center justify-evenly py-3">
+        <ActivePlayers />
         <LinkItem
           href="https://github.com/joshzcold/Friendly-Feud"
           label="source code"

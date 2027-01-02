@@ -49,6 +49,7 @@ func quitPlayer(room *room, client *Client, event *Event) error {
 		return fmt.Errorf(" %w", err)
 	}
 	if playerClient != nil {
+		activePlayers.Delete(playerClient.client)
 		playerClient.client.deliver(message)
 		playerClient.client.halt()
 	}
@@ -193,6 +194,10 @@ func getBackInPlayer(client *Client, room room, roomCode string, playerID string
 		room:   &room,
 	}
 	room.registeredClients[playerID] = nextPlayerClient
+	if ok {
+		activePlayers.Delete(playerClient.client)
+	}
+	activePlayers.Store(client, true)
 	message, err := NewSendGetBackIn(roomCode, room.Game, playerID, playerSnapshot, false, "")
 	room.mu.Unlock()
 	if err != nil {
@@ -265,6 +270,7 @@ func registerPlayer(room *room, playerName string, client *Client) string {
 		client: client,
 		room:   room,
 	}
+	activePlayers.Store(client, true)
 	log.Println("Registered player in room: ", playerName, playerID, room.Game.Room)
 
 	return playerID

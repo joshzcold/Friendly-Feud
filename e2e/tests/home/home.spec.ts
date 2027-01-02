@@ -36,6 +36,13 @@ test("clears session cookie on room not found error", async ({ page, context, ba
   expect(sessionCookie?.value).toBe("");
 });
 
+test("shows the active player count", async ({ page }) => {
+  await page.route("**/api/active-players", (route) => route.fulfill({ json: { activePlayers: 7 } }));
+  await page.goto("/");
+
+  await expect(page.getByTestId("activePlayers")).toHaveText("Active players: 7");
+});
+
 test("language switcher changes content language", async ({ page }) => {
   await page.goto("/");
 
